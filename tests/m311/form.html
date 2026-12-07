@@ -1,0 +1,65 @@
+<!doctype html><html><body>
+<div id="app"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const behave = q.get('behave') || 'ok';          // ok | no_case_number | stuck | no_terms | bad_address | no_results | slow_confirm | sending_forever | no_list | hidden_first | new_markup | short_only | missing_subcat | phone_only
+let state = { step: 'guest', address: '' };
+const app = document.getElementById('app');
+function render() {
+  const s = state.step;
+  if (s === 'guest') app.innerHTML = `<button aria-label="Click to continue as Guest">Continue</button>`;
+  else if (s === 'category') app.innerHTML = `<label><input type="radio" name="c"> Police: Non-emergency</label><label><input type="radio" name="c"> Streets</label><button>Next</button>`;
+  else if (s === 'terms') app.innerHTML = `<p>Terms</p><button>I agree, Continue</button>`;
+  else if (s === 'subcat') app.innerHTML = behave === 'missing_subcat'
+      ? `<ion-modal><h2>Additional information required</h2><ion-item>Suspicious Person or Vehicle in progress</ion-item></ion-modal>`
+      : `<ion-modal><h2>Additional information required</h2><ion-item class="sub">Suspicious Person or Vehicle in progress</ion-item><ion-item class="sub">Lost property (wallet, etc.)</ion-item><ion-item id="sc" class="sub">Question or Concern for police to review at a later date and time</ion-item></ion-modal>`;
+  else if (s === 'phone') app.innerHTML = `<ion-modal><p>Please call 720-913-2000, prompt 2.</p></ion-modal>`;
+  else if (s === 'desc') app.innerHTML = `<label for="d">Description</label><textarea id="d"></textarea><button>Next</button>`;
+  else if (s === 'addr') app.innerHTML = `<input aria-label="Enter an address" id="a"><ion-list id="search-results"></ion-list><div id="x-results"></div><button>Next</button>`;
+  else if (s === 'contact') app.innerHTML = `<input aria-label="first-name-input"><input aria-label="last-name-input"><input aria-label="email-input"><input aria-label="phone-input"><button>Next</button>`;
+  else if (s === 'review') app.innerHTML = `<p>Please Review your ticket info carefully.</p><button>Submit Case</button>`;
+  else if (s === 'sending') app.innerHTML = `<p>Please Review your ticket info carefully.</p>`;      // the button is gone, the confirmation has not arrived
+  else if (s === 'done') app.innerHTML = behave === 'no_case_number' ? `<h1>Thank you</h1><p>Your report has been submitted.</p>` : `<h1>Thank you</h1><p>Your case number is 25-00012345.</p>`;
+}
+app.addEventListener('click', e => {
+  const t = e.target;
+  if (t.tagName === 'BUTTON' || t.id === 'sc') {
+    const label = t.textContent.trim();
+    if (state.step === 'guest') state.step = 'category';
+    else if (state.step === 'category' && label === 'Next') state.step = behave === 'no_terms' ? 'subcat' : 'terms';
+    else if (state.step === 'terms') state.step = 'subcat';
+    else if (t.id === 'sc') state.step = behave === 'phone_only' ? 'phone' : 'desc';
+    else if (state.step === 'desc') { window.__desc = document.getElementById('d').value; state.step = 'addr'; }
+    else if (state.step === 'addr') state.step = 'contact';
+    else if (state.step === 'contact') { window.__contact = [...document.querySelectorAll('input')].map(i => i.value); state.step = 'review'; }
+    else if (state.step === 'review') { window.__submits = (window.__submits || 0) + 1; fetch('http://127.0.0.1:8765/submit', {method: 'POST', mode: 'no-cors', body: JSON.stringify({desc: window.__desc, contact: window.__contact, n: window.__submits})}); if (behave === 'slow_confirm') { state.step = 'sending'; setTimeout(() => { state.step = 'done'; render(); }, 3000); } else if (behave === 'sending_forever') state.step = 'sending'; else if (behave !== 'stuck') state.step = 'done'; render(); return; }
+    render();
+  }
+  if (t.classList.contains('opt')) { document.getElementById('a').value = t.dataset.v; document.getElementById('search-results').innerHTML = ''; document.getElementById('x-results').innerHTML = ''; }
+});
+app.addEventListener('input', e => {
+  if (e.target.id === 'a') {
+    const v = e.target.value;
+    // like Denver: "3550 Federal Blvd, Denver, CO 80211" -> "3550 N Federal Blvd, Denver, CO"
+    const shown = behave === 'bad_address' ? '100 Broadway Blvd, Denver, CO' : v.replace(/^(\d+)\s+/, '$1 N ').replace(/\s+\d{5}$/, '');
+    if (behave === 'no_list') return;     // nothing is ever suggested
+    if (behave === 'hidden_first') {      // a hidden copy of the suggestion (a screen-reader text, say) comes first in the page
+      document.getElementById('x-results').innerHTML = `<div style="display:none">${shown}</div>`;
+    }
+    if (behave === 'new_markup') {      // the list is drawn by other markup, in another container (Denver changed its page like this on Nov 6)
+      document.getElementById('x-results').innerHTML = `<div class="opt" data-v="${shown}">${shown}</div>`; return;
+    }
+    document.getElementById('search-results').innerHTML = behave === 'no_results'
+      ? `<ion-item>No results found</ion-item>`
+      : (behave === 'short_only' && v.includes(',')) ? ''           // list appears only for a short query (no city/ZIP)
+      : `<ion-item class="opt" data-v="${shown}">${shown}</ion-item>`;
+  }
+});
+app.addEventListener('keydown', e => {
+  if (e.target.id === 'a' && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+    const first = document.querySelector('.opt');
+    if (e.key === 'Enter' && first) { e.target.value = first.dataset.v; document.getElementById('search-results').innerHTML = ''; }
+  }
+});
+render();
+</script></body></html>
