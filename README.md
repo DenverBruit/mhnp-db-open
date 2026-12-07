@@ -1,4 +1,4 @@
-# mhnp-db: the Mile High Noise Project's database and tests
+# mhnp-db-open: the Mile High Noise Project's database and tests
 
 The database definition (Supabase / Postgres) behind the Mile High Noise Project's monitors, and the tests for it and for
 the meter code. Published so that researchers, city staff and anyone else can check how the numbers are made.
