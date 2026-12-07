@@ -9,7 +9,7 @@
 --   * sets the station to inactive, so its pin leaves the map. Its past readings stay.
 -- It does NOT touch the host's sign-up row: change that yourself in the Table Editor (status 'ended' or 'installed') if hosting is over.
 -- retire_meter('meter-05', true) is a dry run: it shows what it would cut off and changes nothing.
--- It returns the Pi serial(s) it cut off, plus the two steps it cannot do for you (below).
+-- It returns the Pi serial(s) it cut off, plus the step it cannot do for you (below).
 --
 -- The other step, by hand, the same day:
 --   Raspberry Pi Connect (connect.raspberrypi.com > Devices): remove that Pi.
