@@ -1,0 +1,45 @@
+name: Tests
+
+# Runs the project's tests against this repo and the newest meter code (mhnp-pi-open).
+# When: every push to main, every pull request, every night, and on demand (Actions > Tests > Run workflow).
+# No secrets are needed: both repos are public.
+
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+  schedule:
+    - cron: "41 8 * * *"      # 08:41 UTC = 1:41 AM Denver (2:41 AM in summer)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: mhnp-db
+
+      - uses: actions/checkout@v5
+        with:
+          repository: DenverBruit/mhnp-pi-open
+          path: mhnp-pi
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Run all tests
+        run: bash mhnp-db/tests/ci.sh

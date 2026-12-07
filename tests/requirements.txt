@@ -1,0 +1,9 @@
+# What the tests need (python tests/run_all.py). The sensor, audio and TFLite parts are faked inside the tests.
+numpy
+scipy
+requests
+python-dotenv
+smbus2
+playwright
+pillow
+pypdf
