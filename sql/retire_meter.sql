@@ -11,11 +11,12 @@
 -- retire_meter('meter-05', true) is a dry run: it shows what it would cut off and changes nothing.
 -- It returns the Pi serial(s) it cut off, plus the two steps it cannot do for you (below).
 --
--- The other two steps, by hand, the same day:
---   1. GitHub: DenverBruit/mhnp-pi > Settings > Deploy keys: delete that Pi's key (named for the meter).
---   2. Raspberry Pi Connect (connect.raspberrypi.com > Devices): remove that Pi.
+-- The other step, by hand, the same day:
+--   Raspberry Pi Connect (connect.raspberrypi.com > Devices): remove that Pi.
+--   (The meter code is in the public mhnp-pi-open repo, so there is no GitHub key to delete. A Pi set up before Dec 7 2026
+--   may still have an old deploy key on the archived private mhnp-pi repo: delete it there if so.)
 -- To bring a recovered Pi back: select public.issue_device_token('SERIAL', 'meter-05'); then  update public.stations set is_active = true
--- where id = 'meter-05';  and set the token on the Pi as in device_auth.sql. (Re-adding it to GitHub and Connect is by hand too.)
+-- where id = 'meter-05';  and set the token on the Pi as in device_auth.sql. (Re-adding it to Connect is by hand too.)
 
 create or replace function public.retire_meter(p_station_id text, p_dry_run boolean default false)
 returns text
@@ -42,7 +43,7 @@ begin
   return case when p_dry_run then 'DRY RUN, nothing changed. Would cut off ' else 'Cut off ' end
          || v_n || ' Pi(s) at ' || p_station_id || coalesce(' (serial ' || v_serials || ')', '')
          || ' and hide the station from the map.'
-         || E'\nNow, by hand: delete its GitHub deploy key (mhnp-pi > Settings > Deploy keys) and remove it from Raspberry Pi Connect.';
+         || E'\nNow, by hand: remove it from Raspberry Pi Connect.';
 end
 $fn$;
 
