@@ -1,0 +1,28 @@
+# secrets and local settings
+.env
+.env.*
+*.key
+*.pem
+*token*
+!tests/**/*token*.py
+secrets*
+# database dumps and backups (they hold addresses and contacts)
+*.dump
+*.backup
+*.gpg
+*.tar.gz
+data.sql
+roles.sql
+schema.sql
+# the test runner's work folder
+.work/
+# Python and Node clutter
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
