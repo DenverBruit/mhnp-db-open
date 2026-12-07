@@ -1,4 +1,4 @@
-# mhnp-db: notes for working in this repo
+# mhnp-db-open: notes for working in this repo
 
 ## Where things live
 - This repo: `sql/` (the database), `tests/` (Pi, classifier, device-auth, 311-filer and SQL tests).
