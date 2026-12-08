@@ -111,6 +111,7 @@ create or replace function public._is_public_request()
 returns boolean
 language sql
 stable
+set search_path = public
 as $$
   select coalesce(
            nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
