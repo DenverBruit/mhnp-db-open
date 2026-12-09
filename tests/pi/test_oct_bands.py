@@ -1,12 +1,13 @@
 """Oct band recording (OCT_BANDS=1): only on an Oct sensor (VERSION 0xAD), TAVG set to 125 ms on every open, the 27 third-octave
 levels read from PAGE 1 in two block reads and the page always put back to 0, all-or-nothing validity, bands read only for loud
-readings, and each pass keeps the bands of the very reading where it peaked in dBA and where it peaked in dBC. Off by default,
-and a legacy sensor or a pass without bands is exactly as before."""
+readings, and each pass keeps the bands of the very reading where it peaked in dBA and where it peaked in dBC. On by default
+but only ever acts on an Oct sensor; OCT_BANDS=0 turns it off; a legacy sensor or a pass without bands is exactly as before. The sensor
+model (legacy / Oct / unknown) and what is recorded (off / peaks / series) go in the alive message."""
 import sys
 exec(open("/MHNP/tests/pi/test_capture_main.py").read().split("import main, siren_detector as sdm")[0])
 import main
 
-assert main.OCT_BANDS is False, "OCT_BANDS must be off unless .env turns it on"
+assert main.OCT_BANDS is True, "OCT_BANDS is on by default (it acts only on an Oct sensor); OCT_BANDS=0 switches it off"
 
 class Bus:
     """An I2C bus with a PAGE register: page 1 shows 27 bands, level 20 + band number, as integer + hundredths bytes."""
@@ -50,7 +51,7 @@ def opened(version=0xAD, on=True):
     s.open()
     return s, bus
 
-# 1. off (the default): an Oct is opened exactly as before, nothing written but the usual start-up, and no bands
+# 1. switched off (OCT_BANDS=0): an Oct is opened exactly as before, nothing written but the usual start-up, and no bands
 s, bus = opened(on=False)
 assert not s.bands_on and s.read_bands() is None
 assert not any(r in (main.REG_TAVG_H, main.REG_TAVG_L, main.REG_PAGE) for r, _ in bus.writes), bus.writes
@@ -68,7 +69,7 @@ assert any("125 ms" in m for m in infos)
 # 4. a reconnect sets TAVG again (the sensor forgets it when it resets)
 bus.writes.clear(); s.open()
 assert (main.REG_TAVG_L, 0x7D) in bus.writes
-print("setup: off by default, ignored on a legacy sensor, TAVG 125 ms on every Oct open")
+print("setup: off with OCT_BANDS=0, ignored on a legacy sensor, TAVG 125 ms on every Oct open")
 
 # 5. reading: 27 values, 20.50 to 46.50, two block reads on page 1, page put back to 0
 bus.reads.clear(); bus.writes.clear()
@@ -132,6 +133,26 @@ for k in range(14, 24): out += pt.update(t + k, [(55.0, 65.0)] * 4, None, (55.0,
 out += [x for x in [pt.flush()] if x]
 assert "bands_at_max_dba" not in out[0] and "bands_at_max_dbc" not in out[0], out[0]
 print("passes: bands follow the reading of each peak; absent bands leave the row unchanged")
+
+# --- sensor model and bands mode in the alive message --------------------------------------------------------------------
+main.state.sensor_model = None
+assert main.bands_mode() is None, "unknown until a sensor has been opened"
+s, bus = opened(version=0xAD, on=True)
+assert main.state.sensor_model == "Oct" and main.bands_mode() == "peaks"
+main.OCT_SERIES = True
+assert main.bands_mode() == "series"
+main.OCT_SERIES = False
+s, bus = opened(version=0xAD, on=False)
+assert main.state.sensor_model == "Oct" and main.bands_mode() == "off"       # an Oct with OCT_BANDS=0 records no bands
+s, bus = opened(version=0xA0, on=True)
+assert main.state.sensor_model == "legacy" and main.bands_mode() == "off"    # a legacy sensor never does
+s, bus = opened(version=0x55, on=True)
+assert main.state.sensor_model == "unknown 0x55" and main.bands_mode() == "off"
+s, bus = opened(version=0xAD, on=True)                                        # a swapped-in Oct is noticed at the next open
+assert main.state.sensor_model == "Oct"
+hw = main.HealthWatch(); hw.sample(); rep = hw.report()
+assert rep["sensor_model"] == "Oct" and rep["bands_mode"] == "peaks", rep
+print("alive message: sensor model and bands mode follow the VERSION register on every open")
 
 # --- the row is stored and uploaded as is (JSON) ---------------------------------------------------------------------------
 import json
