@@ -22,7 +22,7 @@ alter table public.stations add constraint stations_status_check check (status i
 
 -- 2) The public (anon) key may read ACTIVE stations, and only these columns.
 --    `address` is shown on the map and in reports, so for a host's home use a block-level address
---    (for example "3500 Federal Blvd"), not the exact house.
+--    (for example "1200 Federal Blvd"), not the exact house.
 alter table public.stations enable row level security;
 
 drop policy if exists "public can read active stations" on public.stations;
@@ -42,7 +42,7 @@ grant select (id, name, address, latitude, longitude, is_active, sensor_distance
 
 -- Adding a new sensor is now two statements and no code changes:
 --   insert into public.stations (id, name, address, latitude, longitude, is_active, sensor_distance_ft)
---   values ('meter-05', 'Name here', '3500 Federal Blvd, Denver, CO 80211', 39.7600, -105.0250, true, 50);
+--   values ('meter-05', 'Name here', '1200 Federal Blvd, Denver, CO 80211', 39.7600, -105.0250, true, 50);
 --   update public.devices set station_id = 'meter-05' where hardware_serial = '<serial from the Pi>';
 
 -- Check what the public key can see (run with the anon key, or trust the site):

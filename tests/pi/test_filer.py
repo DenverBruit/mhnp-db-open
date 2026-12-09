@@ -12,7 +12,7 @@ assert main.IS_FILER and main.FILE_311 and main.state.station_id is None
 assert main.FILER_THREADS == ("device", "reports")
 
 db = FakeDB(station=None, role="filer", serial="FILER")
-db.stations["meter-01"].update(report_location="3550 Federal Blvd, Denver, CO 80211", sensor_distance_ft=50, corridor="Federal Blvd")
+db.stations["meter-01"].update(report_location="1250 Federal Blvd, Denver, CO 80211", sensor_distance_ft=50, corridor="Federal Blvd")
 db.stations["meter-02"] = {"id": "meter-02", "name": "W Colfax", "address": "1234 W Colfax Ave", "report_location": "5300 W Colfax Ave"}
 main.sb = db
 main.CLOUD_ENABLED = True
@@ -44,7 +44,7 @@ assert [db.report(i)["status"] for i in (1, 2)] == ["completed", "completed"], d
 assert db.report(1)["case_number"] == "25-0099999" and db.report(1)["claimed_by"] == "FILER"
 k1, k2 = filed
 assert (k1["total_count"], k1["lf_count"], k1["peak_db"], k1["peak_window"], k1["summary_date"]) == (4, 2, 97.5, "10:00 PM - 11:00 PM", "2026-11-07"), k1
-assert k1["report_location"].startswith("3550 Federal") and k1["location_address"].startswith("1234 Federal") and k1["corridor"] == "Federal Blvd"
+assert k1["report_location"].startswith("1250 Federal") and k1["location_address"].startswith("1234 Federal") and k1["corridor"] == "Federal Blvd"
 assert k2["report_location"].startswith("5300 W Colfax") and k2["station_name"] == "W Colfax"
 print("filer: files queued reports for every station, with the database's numbers and each station's addresses")
 

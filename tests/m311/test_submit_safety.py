@@ -8,7 +8,7 @@ os.environ.update(REPORT_DIR=tempfile.mkdtemp(), REPORTER_EMAIL="team@example.or
 sys.path[:0] = [str(HERE), str(HERE.parents[2])]   # here, or the project folder when run from Project-Handoff/tests/m311
 import denver_311 as d
 d.STEP_TIMEOUT_MS = 3000
-ADDR = "3550 Federal Blvd, Denver, CO 80211"
+ADDR = "1250 Federal Blvd, Denver, CO 80211"
 
 def run(behave, **kw):
     d.DENVER_311_URL = f"file://{FORM}?behave={behave}"

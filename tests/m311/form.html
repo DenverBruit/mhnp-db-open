@@ -40,7 +40,7 @@ app.addEventListener('click', e => {
 app.addEventListener('input', e => {
   if (e.target.id === 'a') {
     const v = e.target.value;
-    // like Denver: "3550 Federal Blvd, Denver, CO 80211" -> "3550 N Federal Blvd, Denver, CO"
+    // like Denver: "1250 Federal Blvd, Denver, CO 80211" -> "1250 N Federal Blvd, Denver, CO"
     const shown = behave === 'bad_address' ? '100 Broadway Blvd, Denver, CO' : v.replace(/^(\d+)\s+/, '$1 N ').replace(/\s+\d{5}$/, '');
     if (behave === 'no_list') return;     // nothing is ever suggested
     if (behave === 'hidden_first') {      // a hidden copy of the suggestion (a screen-reader text, say) comes first in the page

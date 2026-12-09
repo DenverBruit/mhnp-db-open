@@ -241,7 +241,7 @@ begin
     raise exception 'p_report_location is the host''s own address. Use a public building or business near the public pin';
   end if;
   if v_report !~ '^\d' then
-    raise exception 'p_report_location must be a street address starting with a house number (Denver 311 does not accept intersections), e.g. ''3550 Federal Blvd, Denver, CO 80211''';
+    raise exception 'p_report_location must be a street address starting with a house number (Denver 311 does not accept intersections), e.g. ''1250 Federal Blvd, Denver, CO 80211''';
   end if;
   if v_segment ~ '^\d' then
     raise exception 'p_segment looks like an address (it starts with a number). Use a stretch of street, e.g. ''W 32nd Ave to W 38th Ave''';

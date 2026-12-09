@@ -19,7 +19,7 @@ alter table public.stations add column if not exists report_location text;
 grant select (segment) on public.stations to anon;          -- the site shows the stretch; report_location stays private
 notify pgrst, 'reload schema';
 
--- ===== PART 2: meter-01 (Federal Blvd, W 32nd Ave to W 40th Ave; map pin W 35th Ave & Federal Blvd; 311 reports at 3550 Federal Blvd) ===============================================
+-- ===== PART 2: meter-01 (Federal Blvd, W 32nd Ave to W 40th Ave; map pin W 35th Ave & Federal Blvd; 311 reports at a public spot a few blocks away, set below) ===============================================
 -- The coordinates below are an estimate from Denver's address grid. For an exact pin: in Google Maps, right-click the middle of
 -- the W 35th Ave & Federal Blvd intersection, click the coordinates at the top of the menu (they are copied), and paste them in
 -- place of 39.7661 and -105.0251 below.
@@ -31,7 +31,7 @@ update public.stations
    set segment         = 'W 32nd Ave to W 40th Ave',   -- widened from W 38th Ave on Nov 1 2026 (8 blocks; monitor not at the midpoint)
        latitude        = 39.7661,
        longitude       = -105.0251,
-       report_location = '3550 Federal Blvd, Denver, CO 80211'   -- the Masonic temple near W 35th Ave: a public building, not a home
+       report_location = '1250 Federal Blvd, Denver, CO 80211'   -- placeholder: use a public building or park a few blocks away, never a home or business
  where id = 'meter-01';
 notify pgrst, 'reload schema';
 
