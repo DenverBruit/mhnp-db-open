@@ -20,9 +20,9 @@
 --     from public.noise_pass_bands b join public.noise_passes p using (station_id, start_at)
 --     where station_id = 'meter-01' and at_peak_of = 'dbc' and p.max_dbc >= 95 group by hz order by hz;
 --
--- PRIVATE: research only, like the bands themselves. The view runs with the asker's rights (security_invoker) and anon and
--- authenticated are explicitly refused, so it is not reachable through the public API even though noise_passes itself is.
--- Use it from the SQL editor or with the service role.
+-- PUBLIC (Dec 9 2026, owner's call: there is no reason to keep band data private; the pass rows and their band arrays were already
+-- readable through the API). The view runs with the asker's rights (security_invoker), so it shows exactly what noise_passes shows
+-- to that asker, and anon and authenticated are granted read-only access to it. Read-only: nothing here can change data.
 --
 -- WHAT TO RUN, AND IN WHAT ORDER: paste this WHOLE file into the Supabase SQL editor and press Run. Safe to run again. Run it
 -- AFTER oct_bands.sql (it reads the columns that file adds). Database only: no meter and no website change.
@@ -47,7 +47,8 @@ cross join lateral jsonb_array_elements_text(w.arr) with ordinality as b(val, ba
 join freq f on f.band = b.band
 where w.arr is not null;
 
-comment on view public.noise_pass_bands is 'Oct research: one row per pass x third-octave band (hz 20 to 8000, unweighted dB SPL, 125 ms), unpacked from noise_passes.bands_at_max_dba / bands_at_max_dbc. Private (not granted to anon/authenticated). Nothing stored.';
+comment on view public.noise_pass_bands is 'Oct research: one row per pass x third-octave band (hz 20 to 8000, unweighted dB SPL, 125 ms), unpacked from noise_passes.bands_at_max_dba / bands_at_max_dbc. Public read-only (security_invoker). Nothing stored.';
 
--- Default privileges can hand new public objects to the API roles: refuse them explicitly.
+-- Default privileges can hand new public objects to the API roles in unknown ways: reset, then grant read-only on purpose.
 revoke all on public.noise_pass_bands from public, anon, authenticated;
+grant select on public.noise_pass_bands to anon, authenticated;

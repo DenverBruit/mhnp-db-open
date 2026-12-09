@@ -1,4 +1,4 @@
-"""sql/oct_band_series.sql, checked as text (the real-Postgres run is test_oct_band_series_pg.mjs): a private table and view, the
+"""sql/oct_band_series.sql, checked as text (the real-Postgres run is test_oct_band_series_pg.mjs): a public read-only table and view, the
 pass upload keeps every column oct_bands.sql stored and adds only the series, same grants, the Pi sends the key the database
 reads, and whats_installed knows the file."""
 import re
@@ -8,7 +8,10 @@ assert "create table if not exists public.noise_pass_series" in code and "on del
 assert "alter table public.noise_pass_series enable row level security" in code
 assert "revoke all on public.noise_pass_series from public, anon, authenticated" in code
 assert "revoke all on public.noise_pass_series_bands from public, anon, authenticated" in code and "security_invoker = true" in code
-assert "grant_api_access" not in code and "create policy" not in code, "the series must stay private"
+assert "select public.grant_api_access('public.noise_pass_series', '{select}')" in code, 'read-only grant through grant_api_access'
+assert code.count('create policy') == 1 and 'for select to anon, authenticated using (true)' in code, 'one select policy and no write policy'
+assert 'grant select on public.noise_pass_series_bands to anon, authenticated' in code
+assert 'PUBLIC' in sql and 'PRIVATE' not in sql
 def insert_cols(src, fn):
     body = src[src.index(f"create or replace function public.{fn}"):]
     return {c.strip() for c in re.search(r"insert into public\.\w+ as \w+ \(([^)]*)\)", body).group(1).split(",")}
@@ -23,4 +26,4 @@ assert hz == [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 5
 assert '"bands_series"' in open("/MHNP/src/main.py").read() and "bands_series jsonb" in code
 wi = open("/MHNP/src/whats_installed.sql").read()
 assert "'oct_band_series.sql'" in wi and "w:device_push_passes/_clean_series" in wi and wi.count("(57,") == 1
-print("oct_band_series.sql: private table and view, upload keeps every earlier column, Pi and database use the same key, listed in whats_installed")
+print("oct_band_series.sql: public read-only table and view, upload keeps every earlier column, Pi and database use the same key, listed in whats_installed")
