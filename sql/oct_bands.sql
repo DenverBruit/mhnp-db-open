@@ -23,7 +23,7 @@
 --
 -- WHAT TO RUN, AND IN WHAT ORDER: paste this WHOLE file into the Supabase SQL editor and press Run. Safe to run again.
 -- Run it AFTER passes.sql and dbz.sql (it replaces their pass upload function). If either of those files is run again later,
--- run this one again after it (whats_installed.sql flags it).
+-- run this one again after it (whats_installed.sql flags it), and then oct_band_series.sql again if it has been run.
 -- When several parts change: database (this file) first, then meters (bash update.sh, then OCT_BANDS=1 in .env on an Oct
 -- meter), then the website (nothing changes). A meter on the new code before this file is run keeps working, but the bands it
 -- uploads in the meantime are dropped.
