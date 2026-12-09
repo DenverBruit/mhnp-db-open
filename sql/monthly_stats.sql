@@ -19,6 +19,7 @@ create table if not exists public.monthly_stats (
   lf          integer not null,              -- intense rumbles
   night       integer not null,              -- events from 10 PM to 7 AM
   nights_loud integer not null,              -- nights with at least one intense roar
+  night_ge70  integer not null default 0,    -- night events (10 PM to 7 AM) of at least 70 dBA: enough to top 45 dB inside with windows closed (Dec 8 2026)
   peak_dba    real,                          -- loudest intense roar
   level99_50ft real,                         -- loudest 1% of intense roars, at 50 ft (null under 100 roars)
   ldn_days    integer not null default 0,
@@ -29,6 +30,7 @@ create table if not exists public.monthly_stats (
   updated_at  timestamptz not null default now(),
   primary key (station_id, month)
 );
+alter table public.monthly_stats add column if not exists night_ge70 integer not null default 0;  -- for a table made before Dec 8 2026
 comment on table public.monthly_stats is 'One row per monitor per finished Denver month, written by refresh_monthly_stats(). Powers Key Findings, the council email and the PDF brief.';
 
 alter table public.monthly_stats enable row level security;
@@ -77,6 +79,7 @@ begin
            count(*)::int as events,
            (count(*) filter (where event_class = 'LF'))::int as lf,
            (count(*) filter (where extract(hour from t) >= 22 or extract(hour from t) < 7))::int as night,
+           (count(*) filter (where (extract(hour from t) >= 22 or extract(hour from t) < 7) and dba >= 70))::int as night_ge70,
            max(dba) filter (where event_class in ('A', 'A_LF')) as peak_dba,
            case when count(*) filter (where event_class in ('A', 'A_LF')) >= 100 then
              percentile_cont(0.99) within group (order by dba) filter (where event_class in ('A', 'A_LF'))
@@ -130,10 +133,10 @@ begin
            percentile_cont(0.9) within group (order by ldn) as ldn_high
     from ldn_day group by 1
   )
-  insert into monthly_stats as ms (station_id, month, days, days_with, events, lf, night, nights_loud, peak_dba,
+  insert into monthly_stats as ms (station_id, month, days, days_with, events, lf, night, night_ge70, nights_loud, peak_dba,
                                    level99_50ft, ldn_days, ldn_over65, ldn_low, ldn_high, daily, updated_at)
   select daily.station_id, m0, daily.days,
-         coalesce(tot.days_with, 0), coalesce(tot.events, 0), coalesce(tot.lf, 0), coalesce(tot.night, 0),
+         coalesce(tot.days_with, 0), coalesce(tot.events, 0), coalesce(tot.lf, 0), coalesce(tot.night, 0), coalesce(tot.night_ge70, 0),
          coalesce(nl.nights_loud, 0), tot.peak_dba,
          round((tot.p99 + coalesce(distance_adjust_db(daily.station_id, 50), 0))::numeric, 1)::real,
          coalesce(ldn.ldn_days, 0), coalesce(ldn.ldn_over65, 0),
@@ -145,7 +148,7 @@ begin
   left join ldn using (station_id)
   on conflict (station_id, month) do update set
     days = excluded.days, days_with = excluded.days_with, events = excluded.events, lf = excluded.lf,
-    night = excluded.night, nights_loud = excluded.nights_loud, peak_dba = excluded.peak_dba,
+    night = excluded.night, night_ge70 = excluded.night_ge70, nights_loud = excluded.nights_loud, peak_dba = excluded.peak_dba,
     level99_50ft = excluded.level99_50ft, ldn_days = excluded.ldn_days, ldn_over65 = excluded.ldn_over65,
     ldn_low = excluded.ldn_low, ldn_high = excluded.ldn_high, daily = excluded.daily, updated_at = excluded.updated_at;
   get diagnostics v_rows = row_count;
