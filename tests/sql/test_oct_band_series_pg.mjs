@@ -1,6 +1,6 @@
-// sql/oct_band_series.sql run against a REAL Postgres (PGlite): the private table and view, device_push_passes() storing a good
+// sql/oct_band_series.sql run against a REAL Postgres (PGlite): the public read-only table and view, device_push_passes() storing a good
 // band series next to its pass, dropping a bad series without refusing the pass, no series for a refused pass, copies ignored
-// (a copy only fills a missing series), the view unpacking readings by time and frequency, delete cascade, and no API access.
+// (a copy only fills a missing series), the view unpacking readings by time and frequency, delete cascade, and read-only API access.
 // Needs `npm i @electric-sql/pglite` (set PGLITE to its folder), so run_all.py lists it as skip.
 import assert from 'assert';
 import fs from 'fs';
@@ -13,6 +13,7 @@ const q = async (t, p) => (await db.query(t, p)).rows;
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create table public.devices (station_id text, hardware_serial text);
+  create function public.grant_api_access(t text, p text[] default '{}') returns void language plpgsql as $$ begin execute format('grant select on %s to anon, authenticated', t); end $$;   -- stand-in for the live one
   create function public._device_from_token(t text) returns public.devices language sql as $$ select ('bench-zero', 'serial-1')::public.devices $$;
   create table public.noise_passes (station_id text, start_at timestamptz, peak_at timestamptz, max_dba real, dbc_at_max_dba real,
     max_dbc real, dba_at_max_dbc real, duration_s real, seconds smallint, lae real, lce real, base_dba real, base_dbc real,
@@ -65,11 +66,17 @@ assert.deepStrictEqual([v[27].t_s, v[27].band, v[27].hz, v[27].level_db], [0.25,
 assert.deepStrictEqual([v[80].t_s, v[80].band, v[80].hz, v[80].level_db], [0.75, 27, 8000, 48.5]);
 assert.deepStrictEqual((await q(`select hz from public.noise_pass_series_bands where start_at = '2026-12-05T20:00:00Z' and t_s = 0 order by band`)).map(x => x.hz),
   [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000]);
-// 7. private: the API roles can read neither the table nor the view
+// 7. public read-only: the API roles can read the table and the view, and write neither
 for (const rel of ['noise_pass_series', 'noise_pass_series_bands'])
-  for (const role of ['anon', 'authenticated'])
-    assert.strictEqual((await q(`select has_table_privilege($1, 'public.${rel}', 'select') as ok`, [role]))[0].ok, false, `${role} ${rel}`);
+  for (const role of ['anon', 'authenticated']) {
+    assert.strictEqual((await q(`select has_table_privilege($1, 'public.${rel}', 'select') as ok`, [role]))[0].ok, true, `${role} ${rel}`);
+    for (const p of ['insert', 'update', 'delete'])
+      assert.strictEqual((await q(`select has_table_privilege($1, 'public.${rel}', '${p}') as ok`, [role]))[0].ok, false, `${role} ${rel} ${p}`);
+  }
+await db.exec('set role anon');
+assert((await q(`select count(*)::int n from public.noise_pass_series_bands`))[0].n > 0);
+await db.exec('reset role');
 // 8. deleting a pass deletes its series
 await db.exec(`delete from public.noise_passes where start_at = '2026-12-05T20:00:00Z'`);
 assert.strictEqual(await series('2026-12-05T20:00:00Z'), undefined);
-console.log('oct_band_series.sql on Postgres: series stored with its pass, bad series dropped, refused pass has none, copies ignored, view unpacks, private, cascade');
+console.log('oct_band_series.sql on Postgres: series stored with its pass, bad series dropped, refused pass has none, copies ignored, view unpacks, public read-only, cascade');

@@ -1,4 +1,4 @@
--- Oct band series: every band reading of a pass, kept in its own private table.
+-- Oct band series: every band reading of a pass, kept in its own table (public read-only).
 --
 -- WHY: oct_bands.sql keeps the 27 third-octave levels at only two instants of a pass (its dBA peak and its dBC peak). With
 -- OCT_SERIES=1 an Oct meter keeps all of them, about four a second while the sound is loud enough to read bands, so the spectrum
@@ -10,8 +10,9 @@
 --                              jsonb array of readings, each [q, l1 ... l27]: q = quarter-seconds since the pass's start_at
 --                              (4 a second), l1 ... l27 = the 27 levels, lowest band first, unweighted dB SPL, 125 ms average,
 --                              no calibration offset (same as oct_bands.sql). Deleted with its pass (on delete cascade).
---                              PRIVATE: row security on and nothing granted to anon or authenticated, so it is not reachable
---                              through the public API. Use the SQL editor or the service role.
+--                              PUBLIC read-only (Dec 9 2026, owner's call: the passes it belongs to are already public): row security
+--                              on, one select policy for anon and authenticated, granted with grant_api_access(..., '{select}').
+--                              Only the pass upload (device_push_passes, which runs as its owner) can write to it.
 --   _clean_series()            the check: 1 to 2400 readings, each exactly 28 numbers, q a whole number from 0 to 2400, every
 --                              level from 0 to 160. A bad series is stored as nothing, never a reason to refuse the pass.
 --   device_push_passes()       re-created: identical to the version in oct_bands.sql, plus it stores the series (the pass row's
@@ -19,7 +20,7 @@
 --                              table has none for it yet, and otherwise changes nothing. Returns passes stored, as before.
 --   noise_pass_series_bands    a read-only view: one row per pass x reading x band: station_id, start_at, t_s (seconds since the
 --                              pass started), band 1 to 27, hz (the third-octave centre frequency, 20 to 8000), level_db.
---                              Private like the table (security_invoker, refused to the API roles). Stores nothing.
+--                              Public read-only like the table (security_invoker, select granted to the API roles). Stores nothing.
 --
 -- Example, how the 63 Hz band moved through each pass of one meter:
 --     select station_id, start_at, t_s, level_db from public.noise_pass_series_bands
@@ -45,10 +46,14 @@ create table if not exists public.noise_pass_series (
   primary key (station_id, start_at),
   foreign key (station_id, start_at) references public.noise_passes (station_id, start_at) on delete cascade
 );
-comment on table public.noise_pass_series is 'Oct research: every third-octave band reading of a pass, [quarter-seconds since start_at, 27 levels] each, unweighted dB SPL, 125 ms. Private: no API access. See noise_pass_series_bands.';
+comment on table public.noise_pass_series is 'Oct research: every third-octave band reading of a pass, [quarter-seconds since start_at, 27 levels] each, unweighted dB SPL, 125 ms. Public read-only. See noise_pass_series_bands.';
 alter table public.noise_pass_series enable row level security;
--- No policies and no grants: only the owner and the service role can read or write it.
+-- Public read-only: reset what default privileges may have handed out, grant select on purpose, one select policy. Nobody but the
+-- upload function (running as its owner) and the service role can write.
 revoke all on public.noise_pass_series from public, anon, authenticated;
+select public.grant_api_access('public.noise_pass_series', '{select}');
+drop policy if exists "public can read pass series" on public.noise_pass_series;
+create policy "public can read pass series" on public.noise_pass_series for select to anon, authenticated using (true);
 
 -- ===== Check =================================================================================================================
 create or replace function public._clean_series(p_series jsonb)
@@ -148,5 +153,6 @@ cross join lateral jsonb_array_elements_text(r.rd) with ordinality as e(v, i)
 join freq f on f.band = e.i - 1
 where e.i > 1;
 
-comment on view public.noise_pass_series_bands is 'Oct research: one row per pass x reading x third-octave band (t_s = seconds since the pass started, hz 20 to 8000, unweighted dB SPL, 125 ms), unpacked from noise_pass_series. Private. Nothing stored.';
+comment on view public.noise_pass_series_bands is 'Oct research: one row per pass x reading x third-octave band (t_s = seconds since the pass started, hz 20 to 8000, unweighted dB SPL, 125 ms), unpacked from noise_pass_series. Public read-only. Nothing stored.';
 revoke all on public.noise_pass_series_bands from public, anon, authenticated;
+grant select on public.noise_pass_series_bands to anon, authenticated;
