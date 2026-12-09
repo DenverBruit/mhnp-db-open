@@ -89,7 +89,8 @@ begin
       (52, 'label_privacy.sql',        array['w:device_push_reading/sound labels are no longer stored','w:device_push_reading/lae','h:noise_logs.audio_group','h:noise_logs.audio_labels']),
       (53, 'monthly_stats.sql',          array['t:monthly_stats','f:refresh_monthly_stats','c:monthly_stats.night_ge70']),
       (54, 'oct_bands.sql',              array['c:noise_passes.bands_at_max_dba','c:noise_passes.bands_at_max_dbc','f:_clean_bands','w:device_push_passes/bands_at_max_dbc']),
-      (55, 'night_baseline.sql',         array['t:night_baseline','t:night_baseline_state','t:night_baseline_accepts','f:refresh_night_baseline','f:night_baseline_report','f:check_night_baseline_alerts','f:update_night_baseline_state','f:accept_night_baseline','f:night_baseline_daily','w:admin_health/night_baseline_report'])
+      (55, 'night_baseline.sql',         array['t:night_baseline','t:night_baseline_state','t:night_baseline_accepts','f:refresh_night_baseline','f:night_baseline_report','f:check_night_baseline_alerts','f:update_night_baseline_state','f:accept_night_baseline','f:night_baseline_daily','w:admin_health/night_baseline_report']),
+      (56, 'oct_band_view.sql',          array['v:noise_pass_bands','s:noise_pass_bands','h:noise_pass_bands.hz'])
     ) as x(ord, file, objs)
     order by ord
   loop
