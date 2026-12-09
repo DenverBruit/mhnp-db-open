@@ -39,7 +39,7 @@ select p.station_id,
        p.start_at,
        w.at_peak_of,
        f.band,
-       f.hz,
+       f.hz::real as hz,
        b.val::real as level_db
 from public.noise_passes p
 cross join lateral (values ('dba', p.bands_at_max_dba), ('dbc', p.bands_at_max_dbc)) as w(at_peak_of, arr)
