@@ -72,6 +72,7 @@ TESTS_LIST = [
     ("sql", "sql/test_monthly_night70.py", PY, "ok", ""),
     ("sql", "sql/test_admin_health_pg.mjs", NODE, "skip", "needs PGlite (npm i @electric-sql/pglite; set PGLITE to its folder): run by hand, it runs the new SQL against a real Postgres"),
     ("sql", "sql/test_oct_bands_sql.py", PY, "ok", ""),
+    ("sql", "sql/test_oct_band_view_sql.py", PY, "ok", ""),
     ("sql", "sql/test_oct_bands_pg.mjs", NODE, "skip", "needs PGlite (npm i @electric-sql/pglite; set PGLITE to its folder): run by hand, it runs oct_bands.sql against a real Postgres"),
     ("sql", "sql/alerts/test_alerts.py", PY, "ok", ""),
     ("sql", "sql/contact_alert/test_contact_alert.py", PY, "ok", ""),
