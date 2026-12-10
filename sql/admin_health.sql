@@ -15,6 +15,11 @@
 --     flags; alert states; calibration status; and the maintenance log. It refuses anyone who is not a signed-in admin, and the
 --     public key cannot even call it.
 --
+-- Dec 10 2026 ADDITION (same file; safe to run again): each scheduled job in admin_health() now also reports how long its last run
+--   took and its slowest run in the past 24 hours ('last_secs', 'slowest_24h_secs'), read from cron.job_run_details. No new table or
+--   job. The Scheduled jobs table on the admin page shows them (amber from 30 s, red from 120 s), so a slow job shows up before it
+--   becomes a problem on the small shared database. Run this file, then merge the website change.
+
 -- Nov 30 2026 ADDITIONS (still the same file; safe to run again):
 --   * public.db_size_snapshots + take_db_snapshot(): one row a day (Denver day) with the whole database's size and every public
 --     table's size, filled by the 'db-snapshot' job at 09:43 UTC (2:43 AM Denver in winter). admin_health() compares the live size
@@ -300,11 +305,14 @@ begin
   begin
     select coalesce(jsonb_agg(jsonb_build_object('name', j.jobname, 'schedule', j.schedule, 'active', j.active,
                                                  'last_run', lr.start_time, 'last_status', lr.status,
-                                                 'last_message', left(lr.return_message, 200)) order by j.jobname), '[]'::jsonb)
+                                                 'last_message', left(lr.return_message, 200),
+                                                 'last_secs', round(lr.secs::numeric, 1), 'slowest_24h_secs', round(sl.secs::numeric, 1)) order by j.jobname), '[]'::jsonb)
       into v_jobs
       from cron.job j
-      left join lateral (select d.start_time, d.status, d.return_message
-                           from cron.job_run_details d where d.jobid = j.jobid order by d.start_time desc limit 1) lr on true;
+      left join lateral (select d.start_time, d.status, d.return_message, extract(epoch from (d.end_time - d.start_time)) as secs
+                           from cron.job_run_details d where d.jobid = j.jobid order by d.start_time desc limit 1) lr on true
+      left join lateral (select max(extract(epoch from (d.end_time - d.start_time))) as secs
+                           from cron.job_run_details d where d.jobid = j.jobid and d.start_time > now() - interval '24 hours') sl on true;
   exception when others then
     v_jobs := '[]'::jsonb;
     v_errors := v_errors || jsonb_build_object('section', 'scheduled jobs', 'error', left(sqlerrm, 200));
