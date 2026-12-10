@@ -18,7 +18,7 @@ await db.exec(`
   grant usage on schema public to anon, authenticated, service_role;
   create schema cron;
   create table cron.job (jobid serial primary key, jobname text, schedule text, command text, active boolean default true);
-  create table cron.job_run_details (jobid int, start_time timestamptz, status text, return_message text);
+  create table cron.job_run_details (jobid int, start_time timestamptz, end_time timestamptz, status text, return_message text);
   create function cron.schedule(n text, s text, c text) returns int language sql as $$ insert into cron.job (jobname, schedule, command) values (n, s, c) returning jobid $$;
   create function cron.unschedule(j int) returns boolean language sql as $$ delete from cron.job where jobid = j returning true $$;
   create function public.grant_api_access(t text, p text[] default null) returns void language sql as 'select 1';
@@ -148,3 +148,19 @@ h = (await one(`select public.admin_health() j`)).j;
 assert(h.section_errors.some(e => e.section === 'backup') && h.backup.checked_in === false, 'a missing backup_status is reported');
 
 console.log('admin health db (real Postgres): snapshots, growth, retention, backup check-in, permissions OK');
+
+// -- scheduled jobs: how long the last run took, and the slowest run in the past 24 hours (Dec 10 2026)
+await db.exec(`
+  insert into cron.job (jobname, schedule) values ('slow-one', '7 * * * *'), ('never-run', '9 * * * *');
+  insert into cron.job_run_details (jobid, start_time, end_time, status, return_message)
+    select jobid, now() - interval '30 hours', now() - interval '30 hours' + interval '200 seconds', 'succeeded', 'old' from cron.job where jobname = 'slow-one';
+  insert into cron.job_run_details (jobid, start_time, end_time, status, return_message)
+    select jobid, now() - interval '3 hours', now() - interval '3 hours' + interval '45.4 seconds', 'succeeded', 'ok' from cron.job where jobname = 'slow-one';
+  insert into cron.job_run_details (jobid, start_time, end_time, status, return_message)
+    select jobid, now() - interval '1 hour', now() - interval '1 hour' + interval '2.2 seconds', 'succeeded', 'ok' from cron.job where jobname = 'slow-one';
+`);
+h = (await one(`select public.admin_health() j`)).j;
+const slow = h.jobs.find(j => j.name === 'slow-one'), idle = h.jobs.find(j => j.name === 'never-run');
+assert.strictEqual(Number(slow.last_secs), 2.2, 'the last run took 2.2 s');
+assert.strictEqual(Number(slow.slowest_24h_secs), 45.4, 'the slowest run in 24 h is 45.4 s (the 200 s run is older than a day)');
+assert(idle.last_secs === null && idle.slowest_24h_secs === null, 'a job that never ran has no times');
