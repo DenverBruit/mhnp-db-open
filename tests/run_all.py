@@ -34,6 +34,7 @@ TESTS_LIST = [
     ("pi", "pi/test_capture_main.py", PY, "ok", ""),
     ("pi", "pi/test_episode.py", PY, "ok", ""),
     ("pi", "pi/test_episode_loop.py", PY, "ok", ""),
+    ("pi", "pi/test_local_feed.py", PY, "ok", ""),
     ("pi", "pi/test_init_detector.py", PY, "ok", ""),
     ("pi", "pi/test_clock_guard.py", PY, "ok", ""),
     ("pi", "pi/test_distance.py", PY, "ok", ""),

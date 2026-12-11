@@ -33,7 +33,7 @@ assert not (base & meter) and not (base & f311) and not (meter & f311) and not (
 print("requirement files: base, meter, optional and 311 hold the expected packages, all pinned")
 
 # --- what the code imports -------------------------------------------------------------------------------------------
-LOCAL = {"main", "siren_detector", "denver_311"}
+LOCAL = {"main", "siren_detector", "denver_311", "local_feed"}
 def third_party(tree):
     """(always, sometimes): third-party packages imported at the top level of the file / imported inside a try, if or function."""
     always, sometimes = set(), set()
