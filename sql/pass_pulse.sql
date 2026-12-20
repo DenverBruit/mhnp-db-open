@@ -18,8 +18,9 @@
 --   device_push_passes()  re-created to store them. Otherwise identical to the version in oct_band_series.sql (same columns, same
 --                  series handling, same grants). A bad pulse number is stored as null, never a reason to refuse the row.
 --
--- (Dec 20 2026: the Pi now reads the 40, 50, 63, 80 and 100 Hz bands instead, because the strongest tones of loud passes sit mostly at
---  40-63 Hz; passes from before then are 63-160 Hz, and nothing in the table tells them apart except the date.)
+-- (Dec 20 2026: the Pi now reads the 40 to 200 Hz bands instead (40, 50, 63, 80, 100, 125, 160, 200), because the strongest tones of loud
+--  passes sit mostly at 40-63 Hz and in some at 125 Hz; passes from before then are 63-160 Hz, and nothing in the table tells them apart
+--  except the date.)
 -- The level that is analysed is the power sum of the five third-octave bands 63, 80, 100, 125 and 160 Hz, unweighted, read with the
 -- sensor's averaging time set to OCT_PULSE_TAVG_MS (31 ms by default, not the usual 125 ms). Compare pulse numbers only between
 -- passes measured with the same setting.
@@ -40,7 +41,7 @@ alter table public.noise_passes add column if not exists pulse_db    real;
 alter table public.noise_passes add column if not exists pulse_share real;
 alter table public.noise_passes add column if not exists pulse_s     real;
 alter table public.noise_passes add column if not exists pulse_spec  jsonb;
-comment on column public.noise_passes.pulse_hz    is 'Oct research (OCT_PULSE): strongest rate, 2 to 16 a second, of the beating of the low-frequency level (40-100 Hz from Dec 20 2026, 63-160 Hz before) during the loudest part of the pass. Null if not measured.';
+comment on column public.noise_passes.pulse_hz    is 'Oct research (OCT_PULSE): strongest rate, 2 to 16 a second, of the beating of the low-frequency level (40-200 Hz from Dec 20 2026, 63-160 Hz before) during the loudest part of the pass. Null if not measured.';
 comment on column public.noise_passes.pulse_db    is 'Oct research: peak-to-peak swing in dB of a steady beat at pulse_hz that matches the measured beating at that rate.';
 comment on column public.noise_passes.pulse_share is 'Oct research: 0 to 1, share of the 2-16 a second beating within 0.5 a second of pulse_hz (random variation scores about 0.1).';
 comment on column public.noise_passes.pulse_s     is 'Oct research: seconds of the pass that were analysed for the pulse numbers.';

@@ -2,7 +2,7 @@
 --
 -- WHY: pass_pulse.sql stores numbers worked out over the whole loud part of a pass. When another vehicle follows within a few seconds,
 -- the two are one pass and the pulsing of one vehicle is averaged with the other's quiet. A vehicle is loud for only 2 to 4 seconds as
--- it goes by, so the raw low-frequency level (63-160 Hz; 40-100 Hz from Dec 20 2026, named in band_hz) of the loudest 4 seconds is kept, and any measure (a different window, a different
+-- it goes by, so the raw low-frequency level (63-160 Hz; 40-200 Hz from Dec 20 2026, named in band_hz) of the loudest 4 seconds is kept, and any measure (a different window, a different
 -- rate range, a spectrogram) can be worked out from it later without recording again. Research only: nothing on the site, in the
 -- public CSV, in an event rule or in a 311 report uses it. These are levels of three bands, not sound: no audio is stored.
 --
