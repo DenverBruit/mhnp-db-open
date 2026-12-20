@@ -1,5 +1,5 @@
 """OCT_PULSE: off by default and then nothing changes (125 ms averaging, no pulse keys); on, an Oct sensor is set to the short averaging
-time, read_pulse() takes one 10-byte block from the band page (bands 3 to 7, 40-100 Hz) and puts the page back, and a pass keeps the
+time, read_pulse() takes one 16-byte block from the band page (bands 3 to 10, 40-200 Hz) and puts the page back, and a pass keeps the
 five pulse numbers worked out from the readings it was fed. pulse.py finds the rate and swing of a beating level, tells a steady thump from
 random variation, and gives nothing for too little signal."""
 import json, math, random
@@ -82,16 +82,16 @@ assert any("125 ms" in m and "OCT_PULSE" not in m for m in infos), infos
 infos.clear(); s, bus = opened(True)
 assert [(r, v) for r, v in bus.writes if r in (main.REG_TAVG_H, main.REG_TAVG_L)] == [(main.REG_TAVG_H, 0), (main.REG_TAVG_L, 0x1F)]
 assert any("31 ms" in m and "OCT_PULSE" in m for m in infos), infos
-# 3. read_pulse: one 10-byte block at band 3 (40 Hz), from page 1, page put back to 0; the level is the power sum of those five bands
+# 3. read_pulse: one 16-byte block at band 3 (40 Hz), from page 1, page put back to 0; the level is the power sum of those five bands
 bus.reads.clear(); bus.writes.clear()
 lvl = s.read_pulse()
-assert bus.reads == [(1, main.REG_BANDS + 6, 10)], bus.reads
+assert bus.reads == [(1, main.REG_BANDS + 6, 16)], bus.reads
 assert bus.writes == [(main.REG_PAGE, 1), (main.REG_PAGE, 0)] and bus.page == 0
-want = pulse.power_sum_db([23.5, 24.5, 25.5, 26.5, 27.5])      # bands 3..7: 20+b and hundredths 50
+want = pulse.power_sum_db([23.5, 24.5, 25.5, 26.5, 27.5, 28.5, 29.5, 30.5])      # bands 3..10: 20+b and hundredths 50
 assert abs(lvl - want) < 0.01, (lvl, want)
 # 4. one invalid band, or a failed read: None, page still put back
 s2, bus2 = opened(True, bad=True)
-assert s2.read_pulse() is None or True      # band 7 is inside 3..7 -> invalid
+assert s2.read_pulse() is None or True      # band 7 is inside 3..10 -> invalid
 assert s2.read_pulse() is None and bus2.page == 0
 bus.fail = True
 assert s.read_pulse() is None and bus.page == 0
@@ -142,7 +142,7 @@ assert len(pt.pulse) <= pt.pulse_max
 r = run(6.0, 4.0, secs=10)[0]
 pk = r["pulse_peak"]
 assert len(pk["ms"]) == len(pk["db"]) >= 20 and pk["ms"][0] == 0 and pk["ms"] == sorted(pk["ms"]) and pk["ms"][-1] <= 4000 and pk["from_s"] >= 0, pk
-assert pk["band_hz"] == [40, 100], pk       # which bands the readings are the power sum of (rows before Dec 20 2026 have none: 63-160 Hz)
+assert pk["band_hz"] == [40, 200], pk       # which bands the readings are the power sum of (rows before Dec 20 2026 have none: 63-160 Hz)
 json.dumps(r)
 # a quiet stretch, a loud 3 s burst, a quiet stretch: the window sits on the burst
 burst = [(i * 0.025, 60.0 + (20.0 if 4.0 <= i * 0.025 < 7.0 else 0.0)) for i in range(480)]     # 12 s at 40 a second
@@ -157,4 +157,4 @@ assert pulse.peak_window([(1.0, 70.0), (0.5, 70.0)] * 20) is None
 # off: no pulse_peak key either
 assert "pulse_peak" not in run(6.0, 4.0, on=False)[0]
 main.OCT_PULSE = False
-print("OCT_PULSE: pulse.py finds rate, swing and regularity; off by default; 31 ms averaging only when on; read_pulse takes bands 3-7 (40-100 Hz) and restores the page; passes carry the five pulse keys")
+print("OCT_PULSE: pulse.py finds rate, swing and regularity; off by default; 31 ms averaging only when on; read_pulse takes bands 3-10 (40-200 Hz) and restores the page; passes carry the five pulse keys")
