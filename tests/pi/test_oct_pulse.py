@@ -138,5 +138,22 @@ assert len(out) == 1 and not any(k.startswith("pulse") for k in out[0]), out
 pt = main.PassTracker(); pt.update(T, [(80.0, 90.0)] * 4, "A", (80.0, 90.0), None, None, [(i * 0.025, 70.0) for i in range(40)])
 for k in range(1, 40): pt.update(T + k, [(80.0, 90.0)] * 4, "A", (80.0, 90.0), None, None, [(k + i * 0.025, 70.0) for i in range(40)])
 assert len(pt.pulse) <= pt.pulse_max
+# 10. pulse_peak: the loudest 4 seconds kept as raw readings, found by energy, with times; the row carries it and it is JSON-able
+r = run(6.0, 4.0, secs=10)[0]
+pk = r["pulse_peak"]
+assert len(pk["ms"]) == len(pk["db"]) >= 20 and pk["ms"][0] == 0 and pk["ms"] == sorted(pk["ms"]) and pk["ms"][-1] <= 4000 and pk["from_s"] >= 0, pk
+json.dumps(r)
+# a quiet stretch, a loud 3 s burst, a quiet stretch: the window sits on the burst
+burst = [(i * 0.025, 60.0 + (20.0 if 4.0 <= i * 0.025 < 7.0 else 0.0)) for i in range(480)]     # 12 s at 40 a second
+w = pulse.peak_window(burst)
+assert 2.9 <= w["from_s"] <= 4.1 and max(w["db"]) == 80.0 and sum(1 for v in w["db"] if v == 80.0) >= 118, (w["from_s"], len(w["db"]))   # the whole burst, wherever in the 4 s it sits
+assert w["ms"][-1] <= 4000 and len(w["ms"]) == len(w["db"]), w["ms"][-1]
+# a pass shorter than 4 s gives all of it; too few readings or out-of-order times give none
+short = [(i * 0.025, 70.0) for i in range(100)]
+assert len(pulse.peak_window(short)["ms"]) == 100 and pulse.peak_window(short)["from_s"] == 0.0
+assert pulse.peak_window(short[:15]) is None and pulse.peak_window(None) is None and pulse.peak_window([]) is None
+assert pulse.peak_window([(1.0, 70.0), (0.5, 70.0)] * 20) is None
+# off: no pulse_peak key either
+assert "pulse_peak" not in run(6.0, 4.0, on=False)[0]
 main.OCT_PULSE = False
 print("OCT_PULSE: pulse.py finds rate, swing and regularity; off by default; 31 ms averaging only when on; read_pulse takes bands 5-9 and restores the page; passes carry the five pulse keys")
