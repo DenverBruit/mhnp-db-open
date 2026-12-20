@@ -2,7 +2,7 @@
 --
 -- WHY: pass_pulse.sql stores numbers worked out over the whole loud part of a pass. When another vehicle follows within a few seconds,
 -- the two are one pass and the pulsing of one vehicle is averaged with the other's quiet. A vehicle is loud for only 2 to 4 seconds as
--- it goes by, so the raw 63-160 Hz level of the loudest 4 seconds is kept, and any measure (a different window, a different
+-- it goes by, so the raw low-frequency level (63-160 Hz; 40-100 Hz from Dec 20 2026, named in band_hz) of the loudest 4 seconds is kept, and any measure (a different window, a different
 -- rate range, a spectrogram) can be worked out from it later without recording again. Research only: nothing on the site, in the
 -- public CSV, in an event rule or in a 311 report uses it. These are levels of three bands, not sound: no audio is stored.
 --
@@ -26,7 +26,7 @@
 
 -- ===== Column ================================================================================================================
 alter table public.noise_passes add column if not exists pulse_peak jsonb;
-comment on column public.noise_passes.pulse_peak is 'Oct research (OCT_PULSE): raw readings of the pass''s loudest 4 seconds: {"from_s", "ms": [ms from window start], "db": [63-160 Hz level, dB, 31 ms average]}. Null if not measured.';
+comment on column public.noise_passes.pulse_peak is 'Oct research (OCT_PULSE): raw readings of the pass''s loudest 4 seconds: {"from_s", "ms": [ms from window start], "db": [low-frequency level, dB, 31 ms average], "band_hz": [lowest, highest band] (absent = 63-160 Hz, before Dec 20 2026)}. Null if not measured.';
 
 -- ===== Check =================================================================================================================
 create or replace function public._clean_pulse_peak(p jsonb)
