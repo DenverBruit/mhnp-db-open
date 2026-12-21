@@ -6,7 +6,7 @@ sql = open("/MHNP/src/oct_band_shapes.sql").read()
 code = "\n".join(l for l in sql.splitlines() if not l.lstrip().startswith("--"))
 low = code.lower()
 assert "drop function if exists public.band_shapes(int);" in code
-assert "create or replace function public.band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 05:30:00+00')" in code and "stable" in low
+assert "create or replace function public.band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 07:00:00+00')" in code and "stable" in low
 for bad in ("create table", "create trigger", "alter table", "cron.schedule", "create materialized", "security definer", "insert ", "update ", "delete "):
     assert bad not in low, bad
 body = code[code.index("with freq"):code.index("grouped as")]

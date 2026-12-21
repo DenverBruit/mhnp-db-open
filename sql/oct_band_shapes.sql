@@ -9,10 +9,10 @@
 -- bands, is left out.
 --
 -- WHICH PASSES COUNT (changed Dec 20 2026; before, every pass with bands in the last p_days counted):
---   * Only passes from p_since on. The default, 2026-12-18 05:30 UTC (Dec 17, 10:30 PM Denver), is when bench-zero's microphone
---     membrane was sealed. Before that its 63-100 Hz bands read about 12 dB low, and the first weeks of data were indoors, so
---     earlier passes would pull the bass medians down and mix two different set-ups. The window is the later of "last p_days"
---     and p_since, so it never reaches back before the fix.
+--   * Only passes from p_since on. The default, 2026-12-18 07:00 UTC (midnight starting Dec 18, Denver), leaves out everything up
+--     to Dec 17: the first weeks were indoors, and Dec 17 was calibration testing (the microphone membrane was sealed that night,
+--     10:30 PM). Before the seal its 63-100 Hz bands read about 12 dB low, so earlier passes would pull the bass medians down and
+--     mix different set-ups. The window is the later of "last p_days" and p_since, so it never reaches back before then.
 --   * Passes in a 15-minute slot set aside for wind or rain (weather_aside, the rule every count on the site uses) are left out.
 --   * The 20, 25 and 31.5 Hz bands read about 55-62 dB for every kind of pass, most likely the sensor's own noise floor, so they are
 --     still returned (the data is honest about what the sensor said) but the site marks them rather than reading them as sound.
@@ -25,7 +25,7 @@
 -- Because 'rumble' is chosen by dBC, it is bass-heavy by construction: the chart's point is HOW the shape differs and by how
 -- much, not that it differs at all. Say so next to the chart.
 --
---   band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 05:30:00+00')   returns one row per group x band:
+--   band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 07:00:00+00')   returns one row per group x band:
 --     grp text, band int (1 = 20 Hz ... 27 = 8 kHz), hz real, n_passes int (passes in the group),
 --     p25 real, median real, p75 real   (dB, unweighted SPL, 125 ms, no calibration offset; see oct_bands.sql),
 --     first_day date, last_day date     (Denver days of the earliest and latest pass in the group, so the site can say what it covers)
@@ -43,7 +43,8 @@
 -- change that reads first_day and last_day. Until the website is updated it keeps working: it passes only p_days.
 
 drop function if exists public.band_shapes(int);
-create or replace function public.band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 05:30:00+00')
+drop function if exists public.band_shapes(int, timestamptz);   -- the default start changed Dec 20 (evening); grants are re-made below
+create or replace function public.band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 07:00:00+00')
 returns table (grp text, band int, hz real, n_passes int, p25 real, median real, p75 real, first_day date, last_day date)
 language sql
 stable
@@ -99,7 +100,7 @@ as $$
   order by u.grp, u.band;
 $$;
 
-comment on function public.band_shapes(int, timestamptz) is 'Oct research and the Volume vs. Rumble chart: median and middle-50% level in each of the 27 third-octave bands for rumble, dba and rest passes over the last p_days, from p_since on (default: the day the microphone membrane was sealed), wind and rain slots left out, with the first and last Denver day of each group. Aggregates only; groups under 20 passes return nothing.';
+comment on function public.band_shapes(int, timestamptz) is 'Oct research and the Volume vs. Rumble chart: median and middle-50% level in each of the 27 third-octave bands for rumble, dba and rest passes over the last p_days, from p_since on (default: from Dec 18 2026, after the calibration testing), wind and rain slots left out, with the first and last Denver day of each group. Aggregates only; groups under 20 passes return nothing.';
 
 revoke all on function public.band_shapes(int, timestamptz) from public;
 grant execute on function public.band_shapes(int, timestamptz) to anon, authenticated, service_role;
