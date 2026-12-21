@@ -54,6 +54,7 @@ TESTS_LIST = [
     ("pi", "pi/test_oct_bands.py", PY, "ok", ""),
     ("pi", "pi/test_oct_series.py", PY, "ok", ""),
     ("pi", "pi/test_oct_pulse.py", PY, "ok", ""),
+    ("pi", "pi/test_pass_sound_capture.py", PY, "ok", ""),
     ("pi", "pi/test_pass_night_floor.py", PY, "ok", ""),
     ("pi", "pi/test_bench_power_cycle.py", PY, "ok", ""),
     ("classifier", "classifier/test_peak.py", PY, "ok", ""),
