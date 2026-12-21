@@ -79,6 +79,7 @@ TESTS_LIST = [
     ("sql", "sql/test_oct_bands_sql.py", PY, "ok", ""),
     ("sql", "sql/test_oct_band_view_sql.py", PY, "ok", ""),
     ("sql", "sql/test_oct_band_series_sql.py", PY, "ok", ""),
+    ("sql", "sql/test_pass_sound_score_sql.py", PY, "ok", ""),
     ("sql", "sql/test_oct_band_shapes_sql.py", PY, "ok", ""),
     ("sql", "sql/test_pass_pulse_sql.py", PY, "ok", ""),
     ("sql", "sql/test_pass_pulse_peak_sql.py", PY, "ok", ""),
