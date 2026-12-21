@@ -3,7 +3,7 @@
 -- Any meter on the bench reports as station 'bench-zero'. The station is inactive (is_active = false), so:
 --   * it is not on the map or in the site's station list, and the site can't queue 311 reports for it;
 --   * it has no report_location, so no 311 report can ever be filed for it.
--- Its readings still land in noise_logs (a few site-wide totals count every station), so clear them out when testing is done (STEP 3).
+-- (Dec 20 2026: it is now active so it gets weather; see bench_weather.sql.) Its readings still land in noise_logs (a few site-wide totals count every station), so clear them out when testing is done (STEP 3).
 -- Safe to run again: it never changes an existing bench-zero row.
 
 insert into public.stations (id, name, address, latitude, longitude, is_active, status, corridor, sensor_distance_ft)
