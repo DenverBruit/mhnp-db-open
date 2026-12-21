@@ -4,8 +4,18 @@
 -- of the 27 third-octave bands for loud-by-dBA passes, rumble passes and everything else. One small answer (3 groups x 27 bands),
 -- so the site can fetch it through its edge cache instead of pulling every pass.
 --
--- WHAT IT ADDS: one function, band_shapes(p_days). No table, no cache, no summary, no scheduled job, nothing stored: it reads
--- noise_passes (already readable by the API) when asked. A legacy sensor, or a pass without a full set of bands, is left out.
+-- WHAT IT ADDS: one function, band_shapes(p_days, p_since). No table, no cache, no summary, no scheduled job, nothing stored: it reads
+-- noise_passes and weather_aside (both already readable by the API) when asked. A legacy sensor, or a pass without a full set of
+-- bands, is left out.
+--
+-- WHICH PASSES COUNT (changed Dec 20 2026; before, every pass with bands in the last p_days counted):
+--   * Only passes from p_since on. The default, 2026-12-18 05:30 UTC (Dec 17, 10:30 PM Denver), is when bench-zero's microphone
+--     membrane was sealed. Before that its 63-100 Hz bands read about 12 dB low, and the first weeks of data were indoors, so
+--     earlier passes would pull the bass medians down and mix two different set-ups. The window is the later of "last p_days"
+--     and p_since, so it never reaches back before the fix.
+--   * Passes in a 15-minute slot set aside for wind or rain (weather_aside, the rule every count on the site uses) are left out.
+--   * The 20, 25 and 31.5 Hz bands read about 55-62 dB for every kind of pass, most likely the sensor's own noise floor, so they are
+--     still returned (the data is honest about what the sensor said) but the site marks them rather than reading them as sound.
 --
 -- THE THREE GROUPS (every pass with bands is in exactly one; checked in this order):
 --   'rumble'  the site's low-frequency rule: dBC minus dBA more than 15 dB at the bass peak, and that reading or the
@@ -15,21 +25,26 @@
 -- Because 'rumble' is chosen by dBC, it is bass-heavy by construction: the chart's point is HOW the shape differs and by how
 -- much, not that it differs at all. Say so next to the chart.
 --
---   band_shapes(p_days int default 90)   returns one row per group x band:
+--   band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 05:30:00+00')   returns one row per group x band:
 --     grp text, band int (1 = 20 Hz ... 27 = 8 kHz), hz real, n_passes int (passes in the group),
---     p25 real, median real, p75 real   (dB, unweighted SPL, 125 ms, no calibration offset; see oct_bands.sql)
+--     p25 real, median real, p75 real   (dB, unweighted SPL, 125 ms, no calibration offset; see oct_bands.sql),
+--     first_day date, last_day date     (Denver days of the earliest and latest pass in the group, so the site can say what it covers)
 --   A group with fewer than 20 passes returns no rows, so a few passes never get drawn as if they were a pattern.
 --   p_days looks back from now (1 to 3650); anything else is treated as 90.
 --
 -- Example:  select * from public.band_shapes(30) order by grp, band;
 --
--- PUBLIC: aggregates only, no station, no time, no single pass. Granted to anon and authenticated like pass_counts().
+-- PUBLIC: aggregates only, no station, no single pass; the only times are the first and last day of each group. Granted to anon and
+-- authenticated like pass_counts().
 --
 -- WHAT TO RUN, AND IN WHAT ORDER: paste this WHOLE file into the Supabase SQL editor and press Run. Safe to run again. Run it AFTER
--- oct_bands.sql (it reads the columns that file adds). Database only: no meter change; the website reads it once it is built.
+-- oct_bands.sql (it reads the columns that file adds) and speedup.sql (weather_aside). Database only: no meter change. It replaces the
+-- earlier one-argument band_shapes(int) (the result gained two columns, so the old one is dropped first); run this BEFORE the website
+-- change that reads first_day and last_day. Until the website is updated it keeps working: it passes only p_days.
 
-create or replace function public.band_shapes(p_days int default 90)
-returns table (grp text, band int, hz real, n_passes int, p25 real, median real, p75 real)
+drop function if exists public.band_shapes(int);
+create or replace function public.band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 05:30:00+00')
+returns table (grp text, band int, hz real, n_passes int, p25 real, median real, p75 real, first_day date, last_day date)
 language sql
 stable
 set search_path = public
@@ -48,17 +63,24 @@ as $$
              when p.max_dba >= 85 then 'dba'
              else 'rest'
            end as grp,
-           p.bands_at_max_dba, p.bands_at_max_dbc
+           p.bands_at_max_dba, p.bands_at_max_dbc, p.start_at
     from public.noise_passes p
-    where p.start_at >= now() - make_interval(days => case when p_days between 1 and 3650 then p_days else 90 end)
+    where p.start_at >= greatest(now() - make_interval(days => case when p_days between 1 and 3650 then p_days else 90 end),
+                                 coalesce(p_since, '-infinity'::timestamptz))
       and p.bands_at_max_dba is not null and p.bands_at_max_dbc is not null
+      and not public.in_weather_set_aside(p.station_id, p.start_at)
   ),
   chosen as (
-    select g.grp, row_number() over () as pass_id,
+    select g.grp, g.start_at, row_number() over () as pass_id,
            case when g.grp = 'rumble' then g.bands_at_max_dbc else g.bands_at_max_dba end as arr
     from grouped g
   ),
-  counts as (select grp, count(*)::int as n from chosen group by grp having count(*) >= 20),
+  counts as (
+    select grp, count(*)::int as n,
+           (min(start_at) at time zone 'America/Denver')::date as first_day,
+           (max(start_at) at time zone 'America/Denver')::date as last_day
+    from chosen group by grp having count(*) >= 20
+  ),
   unpacked as (
     select c.grp, b.band::int as band, b.val::real as level_db
     from chosen c
@@ -68,15 +90,16 @@ as $$
   select u.grp, u.band, f.hz::real, n.n, 
          percentile_cont(0.25) within group (order by u.level_db)::real,
          percentile_cont(0.5)  within group (order by u.level_db)::real,
-         percentile_cont(0.75) within group (order by u.level_db)::real
+         percentile_cont(0.75) within group (order by u.level_db)::real,
+         n.first_day, n.last_day
   from unpacked u
   join counts n using (grp)
   join freq f on f.band = u.band
-  group by u.grp, u.band, f.hz, n.n
+  group by u.grp, u.band, f.hz, n.n, n.first_day, n.last_day
   order by u.grp, u.band;
 $$;
 
-comment on function public.band_shapes(int) is 'Oct research and the Volume vs. Rumble chart: median and middle-50% level in each of the 27 third-octave bands for rumble, dba and rest passes over the last p_days. Aggregates only; groups under 20 passes return nothing.';
+comment on function public.band_shapes(int, timestamptz) is 'Oct research and the Volume vs. Rumble chart: median and middle-50% level in each of the 27 third-octave bands for rumble, dba and rest passes over the last p_days, from p_since on (default: the day the microphone membrane was sealed), wind and rain slots left out, with the first and last Denver day of each group. Aggregates only; groups under 20 passes return nothing.';
 
-revoke all on function public.band_shapes(int) from public;
-grant execute on function public.band_shapes(int) to anon, authenticated, service_role;
+revoke all on function public.band_shapes(int, timestamptz) from public;
+grant execute on function public.band_shapes(int, timestamptz) to anon, authenticated, service_role;
