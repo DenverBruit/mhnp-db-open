@@ -10,6 +10,7 @@ def lite(sql):
     sql = sql.replace("date_trunc('hour', now() at time zone 'UTC') at time zone 'UTC' - make_interval(hours => p_hours_back)", "datetime(strftime('%Y-%m-%d %H:00:00', :now), '-' || :hours || ' hours')")
     sql = sql.replace("date_trunc('hour', now() at time zone 'UTC') at time zone 'UTC'", "strftime('%Y-%m-%d %H:00:00', :now)")
     sql = sql.replace("""date_trunc('hour', r."timestamp" at time zone 'UTC') at time zone 'UTC'""", """strftime('%Y-%m-%d %H:00:00', r."timestamp")""")
+    sql = sql.replace("h.hour_start + interval '1 hour'", "datetime(h.hour_start, '+1 hour')")
     sql = sql.replace("now() - make_interval(hours => greatest(p_keep_hours, 48))", "datetime(:now, '-' || max(:keep, 48) || ' hours')")
     sql = sql.replace("now() - make_interval(days => least(greatest(p_days, 1), 90))", "datetime(:now, '-' || min(max(:days, 1), 90) || ' days')")
     sql = sql.replace("jsonb_each_text(h.delta_hist) e", "json_each(h.delta_hist) e").replace("jsonb_object_agg(bin::text, cnt)", "json_group_object(cast(bin as text), cnt)")
@@ -26,6 +27,7 @@ db.create_function("power", 2, lambda a, b: None if a is None or b is None else 
 db.create_function("log", 1, lambda x: None if x is None else math.log10(x))
 db.create_function("floor", 1, lambda x: None if x is None else math.floor(x))
 db.executescript("""
+create table noise_minute (station_id text, minute_start text, n integer, laeq real, lceq real);
 create table noise_logs (id integer primary key, station_id text, "timestamp" text, dba real, dbc real, delta real, is_siren integer, is_exceedance integer, event_class text);
 create table noise_hourly (station_id text not null, hour_start text not null, readings integer not null, events integer not null default 0, sirens integer not null default 0,
   leq_dba real, leq_dbc real, max_dba real, max_dbc real, delta_hist text not null default '{}', delta_hist_clean integer not null default 0, primary key (station_id, hour_start));""")

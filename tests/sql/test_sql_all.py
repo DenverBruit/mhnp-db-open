@@ -9,6 +9,7 @@ def lite(sql):
     sql = sql.replace("date_trunc('hour', now() at time zone 'UTC') at time zone 'UTC' - make_interval(hours => p_hours_back)", "datetime(strftime('%Y-%m-%d %H:00:00', :now), '-' || :hours || ' hours')")
     sql = sql.replace("date_trunc('hour', now() at time zone 'UTC') at time zone 'UTC'", "strftime('%Y-%m-%d %H:00:00', :now)")
     sql = sql.replace("""date_trunc('hour', r."timestamp" at time zone 'UTC') at time zone 'UTC'""", """strftime('%Y-%m-%d %H:00:00', r."timestamp")""")
+    sql = sql.replace("h.hour_start + interval '1 hour'", "datetime(h.hour_start, '+1 hour')")
     sql = sql.replace("now() - make_interval(hours => greatest(p_keep_hours, 48))", "datetime(:now, '-' || max(:keep, 48) || ' hours')")
     sql = sql.replace("now() - make_interval(days => least(greatest(p_days, 1), 90))", "datetime(:now, '-' || min(max(:days, 1), 90) || ' days')")
     sql = sql.replace("jsonb_each_text(h.delta_hist) e", "json_each(h.delta_hist) e").replace("jsonb_object_agg(bin::text, cnt)", "json_group_object(cast(bin as text), cnt)")
@@ -24,6 +25,7 @@ db.create_function("power", 2, lambda a, b: None if a is None or b is None else 
 db.create_function("log", 1, lambda x: None if x is None else math.log10(x))
 db.create_function("floor", 1, lambda x: None if x is None else math.floor(x))
 db.executescript("""
+create table noise_minute (station_id text, minute_start text, n integer, laeq real, lceq real);
 create table noise_logs (id integer primary key, station_id text, "timestamp" text, dba real, dbc real, is_siren integer, is_exceedance integer, event_class text, delta real generated always as (case when dbc > 0 then dbc - dba end) stored);
 create table noise_hourly (station_id text not null, hour_start text not null, readings integer not null, events integer not null default 0, sirens integer not null default 0,
                            leq_dba real, leq_dbc real, max_dba real, max_dbc real, delta_hist text not null default '{}', delta_hist_clean integer not null default 0, primary key (station_id, hour_start));""")
@@ -54,14 +56,22 @@ def rollup(hours=36, now=NOW): db.execute(lite(ROLLUP_STMT), {"now": fmt(now), "
 def prune(keep=72, batch=200000, legacy=85, now=NOW):
     cur = db.execute(lite(PRUNE_STMT), {"now": fmt(now), "keep": keep, "batch": batch, "legacy": legacy}); db.commit(); return cur.rowcount
 
+# minute summaries for the last full hour (meter-01: all 60 minutes; meter-02: only 44), quieter than the event peaks in noise_logs
+lh = NOW.replace(minute=0, second=0) - dt.timedelta(hours=1)
+mins = [("meter-01", fmt(lh + dt.timedelta(minutes=k)), 240 if k else 60, 60.0 + k % 12, 70.0 + k % 9) for k in range(60)] + [("meter-02", fmt(lh + dt.timedelta(minutes=k)), 240, 65.0, 75.0) for k in range(44)]
+mins += [("meter-01", fmt(lh - dt.timedelta(minutes=1)), 240, 99.0, 99.0), ("meter-01", fmt(lh + dt.timedelta(hours=1)), 240, 99.0, 99.0)]      # just outside the hour: must not count
+db.executemany("insert into noise_minute values (?,?,?,?,?)", mins)
 # 1) backfill, then check a hand-computed hour
 rollup(24 * 400); hours = db.execute("select count(*) from noise_hourly").fetchone()[0]
 last_full = NOW.replace(minute=0, second=0) - dt.timedelta(hours=1)
 r = db.execute("select * from noise_hourly where station_id='meter-01' and hour_start=?", (fmt(last_full),)).fetchone()
 src = [(d, c, s, cl) for st, ts, d, c, s, e, cl in rows if st == "meter-01" and fmt(last_full) <= ts < fmt(last_full + dt.timedelta(hours=1))]
-leq = 10 * math.log10(sum(10 ** (d / 10) for d, *_ in src) / len(src)); leqc = 10 * math.log10(sum(10 ** (c / 10) for _, c, *_ in src) / len(src))
+m1 = mins[:60]; w = sum(m[2] for m in m1)
+leq = 10 * math.log10(sum(m[2] * 10 ** (m[3] / 10) for m in m1) / w); leqc = 10 * math.log10(sum(m[2] * 10 ** (m[4] / 10) for m in m1) / w)
 assert r[2] == len(src) and abs(r[5] - leq) < 1e-6 and abs(r[6] - leqc) < 1e-6 and r[7] == max(d for d, *_ in src) and r[8] == max(c for _, c, *_ in src), (r, len(src), leq)
 assert r[3] == sum(1 for d, c, s, cl in src if cl and not s) and r[4] == sum(1 for *_, s, cl in src if s), "event and siren counts"
+thin = db.execute("select leq_dba, leq_dbc, readings, max_dba from noise_hourly where station_id='meter-02' and hour_start=?", (fmt(last_full),)).fetchone()
+assert thin[0] is None and thin[1] is None and thin[2] > 0 and thin[3] is not None, ("44 minutes of summaries: no average, the rest still there", thin)
 print(f"backfill: {hours} hourly rows; the last full hour for meter-01 matches a hand calculation (readings {r[2]}, Leq {r[5]:.2f} dBA, Leq {r[6]:.2f} dBC)")
 assert hours == db.execute("select count(distinct strftime('%Y-%m-%d %H', \"timestamp\")||station_id) from noise_logs where \"timestamp\" < ?", (fmt(NOW.replace(minute=0, second=0)),)).fetchone()[0], "one row for every station-hour that has data"
 present = db.execute("select count(*), coalesce(max(readings), 0) from noise_hourly where station_id='meter-02' and hour_start >= '2026-10-08 03:00:00' and hour_start < '2026-10-08 09:00:00'").fetchone()
