@@ -25,7 +25,7 @@
 create table if not exists public.weather_aside (
   station_id  text        not null,
   slot_start  timestamptz not null,
-  reason      text        not null,              -- 'wind', 'rain' or 'rain (heard)'
+  reason      text        not null,              -- 'wind', 'rain', 'rain (heard)' or 'meter test'
   primary key (station_id, slot_start)
 );
 comment on table public.weather_aside is 'Every 15-minute slot set aside for wind or rain, as decided by weather_slot_reason(). Filled by weather_aside_refresh().';

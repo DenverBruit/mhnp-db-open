@@ -97,7 +97,8 @@ begin
       (60, 'pass_pulse.sql',              array['c:noise_passes.pulse_hz','c:noise_passes.pulse_db','c:noise_passes.pulse_share','c:noise_passes.pulse_s','c:noise_passes.pulse_spec','f:_clean_pulse_spec','w:device_push_passes/pulse_spec']),
       (61, 'pass_pulse_peak.sql',         array['c:noise_passes.pulse_peak','f:_clean_pulse_peak','w:device_push_passes/pulse_peak']),
       (62, 'bench_weather.sql',           array['f:weather_slot_reason']),
-      (63, 'pass_sound_score.sql',        array['v:noise_pass_sound_score','s:noise_pass_sound_score'])
+      (63, 'pass_sound_score.sql',        array['v:noise_pass_sound_score','s:noise_pass_sound_score']),
+      (64, 'meter_test_times.sql',        array['f:meter_test_slot','w:weather_slot_reason/meter_test_slot'])
     ) as x(ord, file, objs)
     order by ord
   loop
