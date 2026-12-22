@@ -69,6 +69,28 @@ txt = lines[0]
 for banned in ("features", "scales", "embedding", "peak_scores", "audio_group", "labels"):
     assert banned not in rec and f'"{banned}"' not in txt, banned
 assert len(txt) < 12000, len(txt)   # a few KB a pass, not audio
+
+# ---- pulsing: how the loudness flutters (2-125 Hz), in the same line, numbers only ------------------------------------------------
+pu = rec["pulsing"]
+assert set(pu) == {"seconds", "edges_hz", "lf", "mid", "hi"} and len(pu["lf"]["depth_db"]) == len(pu["edges_hz"]) - 1 == 6
+assert len(json.dumps(pu)) < 600
+T3 = np.arange(3 * RATE) / RATE; NOISE = 0.1 * np.random.default_rng(3).standard_normal(len(T3))
+f32 = lambda x: np.asarray(x, dtype=np.float32)
+plain = sdm.pulsing(f32(NOISE)); beat = sdm.pulsing(f32(NOISE * (1 + 0.5 * np.sin(2 * np.pi * 17 * T3))))
+for k in ("mid", "hi"):
+    assert abs(beat[k]["peak_hz"] - 17) <= 0.5 and beat[k]["prom_db"] > 18, (k, beat[k])                # finds the 17-a-second pulse
+    assert abs(beat[k]["depth_db"][3] - 20 * np.log10(0.5 / np.sqrt(2))) < 1.0, (k, beat[k])            # and its true depth (16-32 Hz)
+    assert plain[k]["prom_db"] < 12 and plain[k]["depth_db"][3] < -20, (k, plain[k])                     # plain noise has no beat
+assert max(sdm.pulsing(f32(0.3 * np.sin(2 * np.pi * 70 * T3)))["lf"]["depth_db"]) < -40                  # a steady tone does not pulse
+two = sdm.pulsing(f32(0.2 * np.sin(2 * np.pi * 63 * T3) + 0.2 * np.sin(2 * np.pi * 80 * T3)))["lf"]
+assert abs(two["peak_hz"] - 17) <= 0.5 and two["depth_db"][3] > -8, two                                  # two tones 17 Hz apart beat
+swell = sdm.pulsing(f32(NOISE * 10 ** (12 * (T3 / 3) / 20)))
+assert all(abs(a - b) < 2 for a, b in zip(swell["mid"]["depth_db"], plain["mid"]["depth_db"]))           # a car getting closer is not pulsing
+assert sdm.pulsing(f32(NOISE[:RATE])) is None and sdm.pulsing(np.zeros(3 * RATE, dtype=np.float32))["mid"] is None   # too short; silence
+assert "pulsing" not in sdm.low_frequency_fingerprint(A80), "the uploaded event samples (AUDIO_CAPTURE) are unchanged"
+_p = sdm.pulsing; del sdm.pulsing                                                                         # an older siren_detector.py: still captured
+assert main.build_pass_sound(dict(row), A80, "bench-zero")["pulsing"] is None
+sdm.pulsing = _p
 # too little audio: nothing written
 assert main.write_pass_sound(dict(row), A80[:1000]) is False
 # the cap: a second line is fine, the third is refused
