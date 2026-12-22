@@ -45,7 +45,7 @@ begin
       ( 7, 'stations_public_location.sql',array['c:stations.segment','c:stations.report_location']),
       ( 8, 'stations_traffic.sql',        array['c:stations.daily_traffic','c:stations.traffic_source']),
       ( 9, 'add_station.sql',             array['f:save_station','f:_metres_between','f:_is_residential_zone','c:stations.zone_district','f:_monitor_zone_type','c:stations.zone_type','c:stations.residents_1000ft','w:save_station/p_residents_1000ft']),
-      (10, 'noise_logs_retention.sql',    array['t:noise_hourly','c:noise_hourly.delta_hist','c:noise_hourly.delta_hist_clean','f:rollup_noise_hourly','f:prune_noise_logs','f:station_delta_baseline','f:backfill_hist_without_events']),
+      (10, 'noise_logs_retention.sql',    array['t:noise_hourly','c:noise_hourly.delta_hist','c:noise_hourly.delta_hist_clean','f:rollup_noise_hourly','f:prune_noise_logs','f:station_delta_baseline','f:backfill_hist_without_events','w:rollup_noise_hourly/noise_minute']),
       (11, 'edge_snapshot.sql',           array['f:public_snapshot','f:public_summary','i:noise_logs_events_ts_idx']),
       (12, 'report_stats_security.sql',   array['v:report_stats','s:report_stats']),
       (13, 'form_guards.sql',             array['f:contacts_guard','f:pending_reports_guard','g:contacts_guard','g:pending_reports_guard','c:contacts.created_at','w:pending_reports_guard/10 failed tries']),
