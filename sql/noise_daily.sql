@@ -297,7 +297,9 @@ revoke execute on function public.refresh_noise_daily(integer) from public, anon
 
 -- the hourly job (replaced if it exists, so re-running this file keeps one)
 select cron.unschedule(jobid) from cron.job where jobname = 'noise-daily';
-select cron.schedule('noise-daily', '27 * * * *', 'select public.refresh_noise_daily(2)');
+-- 5 days, not 2 (Dec 22 2026): the weather service can revise wind and rain a few days later, and a day that is no longer rebuilt kept
+-- counting windy hours (Dec 18: 0 events set aside, 54 once rebuilt)
+select cron.schedule('noise-daily', '27 * * * *', 'select public.refresh_noise_daily(5)');
 
 -- Dec 6 2026: after adding the new columns, fill them in for every day since the start (about a second or two):
 select public.refresh_noise_daily(400);

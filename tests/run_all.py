@@ -72,6 +72,8 @@ TESTS_LIST = [
     ("m311", "m311/test_submit_safety.py", PY, "ok", ""),
     ("sql", "sql/test_sql2.py", PY, "ok", ""),
     ("sql", "sql/test_sql_all.py", PY, "ok", ""),
+    ("sql", "sql/test_meter_test_times.py", PY, "ok", ""),
+    ("sql", "sql/test_hourly_leq_from_minutes_pg.py", PY, "skip", "needs a throwaway Postgres (set PG_TEST_URL): run by hand, it runs noise_logs_retention.sql on it"),
     ("sql", "sql/test_burst_cache.py", PY, "ok", ""),
     ("sql", "sql/test_noise_daily_year.py", PY, "ok", ""),
     ("sql", "sql/test_monthly_night70.py", PY, "ok", ""),

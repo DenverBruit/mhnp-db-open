@@ -37,7 +37,8 @@ assert abs(dnl(65, 55) - 65.0) < 0.05 and abs(dnl(67.5, 62.9) - 70.3) < 0.05, 't
 
 assert "(select s.daily_traffic from stations s where s.id = k.station_id) as daily_traffic" in code
 assert 'select public.refresh_noise_daily(400);' in code, 'fills every day once'
-assert "cron.schedule('noise-daily', '27 * * * *', 'select public.refresh_noise_daily(2)')" in code, 'the hourly job unchanged'
+assert "cron.schedule('noise-daily', '27 * * * *', 'select public.refresh_noise_daily(5)')" in code, 'the hourly job rebuilds 5 days (weather figures get revised later)'
+assert "'select public.refresh_noise_daily(5)'" in open('/MHNP/src/scheduled_jobs.sql').read(), 'the same in scheduled_jobs.sql'
 assert 'revoke execute on function public.refresh_noise_daily(integer) from public, anon, authenticated' in code
 assert "'c:noise_daily.ldn_dba'" in installed and "'w:refresh_noise_daily/ldn_dba'" in installed, 'listed in whats_installed.sql'
 print('ok')

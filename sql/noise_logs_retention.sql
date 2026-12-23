@@ -11,8 +11,8 @@
 --   * Every flagged event (any event_class, including sirens) is kept forever.
 --   * The routine readings each Pi sends every 15 seconds (about 5,800 rows a day per station; 17,000 when it was every 5 s) are only needed for the
 --     live display, so they are trimmed to the last N hours (72 by default, never less than 48).
---   * Before anything is removed, each hour is summarized into noise_hourly: readings received, the hour's average and
---     maximum level, event counts, and a small histogram of delta (dBC minus dBA) for ordinary readings. That is about
+--   * Before anything is removed, each hour is summarized into noise_hourly: readings received, the hour's average
+--     (from the minute summaries) and maximum level, event counts, and a small histogram of delta (dBC minus dBA) for ordinary readings. That is about
 --     350 bytes an hour (roughly 3.5 MB a year per station). It keeps the proof that a station was running even when
 --     it logged no events, the date it started, and the "typical delta" line on the charts with its full 14-day window.
 --   * Old rows from before the event_class column existed, with a dBA at or above the threshold, are treated as events
@@ -30,6 +30,16 @@
 -- PART 8 (one time) takes them out. Never run rollup_noise_hourly with a long window after routine readings have been
 -- trimmed: hours whose routine readings are gone would be rewritten without them.
 --
+-- Dec 21 2026 CHANGE: leq_dba and leq_dbc now come from the minute summaries (noise_minute), which average every
+-- quarter-second reading. Before, they averaged the rows in noise_logs: one spot reading every 15 seconds PLUS one extra row
+-- for each loud event, holding its peak. That counted a peak lasting a moment as if it lasted 15 seconds, so the hourly
+-- average came out about 4 dB too high in a typical hour and up to 17 dB in the worst one. An hour with fewer than 45 minutes
+-- of minute summaries now has no average (null) rather than a doubtful one. Readings, events, sirens, maximums and the delta
+-- histogram are unchanged. The day-night averages (noise_daily, monthly_stats) always used the minute summaries.
+--   To install: paste this whole file and press Run (safe on a live database). The hourly job then corrects the last 36 hours
+--   by itself. Older hours keep their old averages: treat leq_* for Dec 21 2026 or earlier as possibly too high.
+--   Needs noise_minute (research_data.sql) before the first rollup runs.
+--
 -- Free-tier facts (Supabase pricing page, checked October 2026): 500 MB database per project, no automatic backups, and
 -- writes are refused once the database is full. Pis keep unsent events in their own SQLite file and retry, so a full database
 -- delays events rather than losing them, but it should not be allowed to happen.
@@ -41,7 +51,7 @@ create table if not exists public.noise_hourly (
   readings   integer     not null,           -- rows received in the hour (about 240 when a station reports every 15 s, 720 under the old 5 s rhythm)
   events     integer     not null default 0, -- flagged events, sirens not counted
   sirens     integer     not null default 0,
-  leq_dba    real,                           -- energy-average dBA of the hour's readings
+  leq_dba    real,                           -- the hour's true average dBA, from noise_minute; null with under 45 minutes of data
   leq_dbc    real,
   max_dba    real,
   max_dbc    real,
@@ -52,6 +62,8 @@ alter table public.noise_hourly add column if not exists delta_hist jsonb not nu
 -- Nov 15 2026: true once the histogram leaves out flagged events (see PART 8 for the history written before this).
 alter table public.noise_hourly add column if not exists delta_hist_clean boolean not null default false;
 comment on table public.noise_hourly is 'One row per station per UTC hour, written by rollup_noise_hourly(). Kept forever, and tiny.';
+comment on column public.noise_hourly.leq_dba is 'Hourly average (LAeq) from noise_minute; null with under 45 minutes of data. Hours on Dec 21 2026 or earlier may still be averaged from spot readings plus event peaks, which runs too high.';
+comment on column public.noise_hourly.leq_dbc is 'Hourly average (LCeq) from noise_minute; same rules and same warning as leq_dba.';
 comment on column public.noise_hourly.delta_hist is 'Counts of ordinary readings (55 to 85 dBA, no sirens, no flagged events) by whole-dB delta, clipped to -5..30.';
 
 alter table public.noise_hourly enable row level security;
@@ -83,12 +95,22 @@ begin
            count(*)::int as readings,
            (count(*) filter (where event_class is not null and is_siren is not true))::int as events,
            (count(*) filter (where is_siren is true))::int as sirens,
-           (10 * log(avg(power(10::double precision, dba::double precision / 10.0))))::real as leq_dba,
-           (10 * log(avg(power(10::double precision, dbc::double precision / 10.0)) filter (where dbc > 0)))::real as leq_dbc,
            max(dba) as max_dba,
            max(dbc) as max_dbc
     from rows_in_window
     group by station_id, hour_start
+  ),
+  levels as (   -- the hour's true average, from the minute summaries (every quarter-second reading); see the Dec 21 2026 note
+    select h.station_id, h.hour_start,
+           (10 * log(sum(m.n * power(10::double precision, m.laeq / 10.0)) / sum(m.n)))::real as leq_dba,
+           (10 * log(sum(case when m.lceq is not null then m.n * power(10::double precision, m.lceq / 10.0) end)
+                     / sum(case when m.lceq is not null then m.n end)))::real as leq_dbc
+    from hourly h
+    join public.noise_minute m on m.station_id = h.station_id
+                              and m.minute_start >= h.hour_start and m.minute_start < h.hour_start + interval '1 hour'
+    where m.laeq is not null and m.n > 0
+    group by h.station_id, h.hour_start
+    having count(*) >= 45
   ),
   bins as (
     select station_id, hour_start, least(30, greatest(-5, floor(delta)))::int as bin, count(*) as cnt
@@ -102,10 +124,11 @@ begin
     group by station_id, hour_start
   )
   insert into public.noise_hourly (station_id, hour_start, readings, events, sirens, leq_dba, leq_dbc, max_dba, max_dbc, delta_hist, delta_hist_clean)
-  select h.station_id, h.hour_start, h.readings, h.events, h.sirens, h.leq_dba, h.leq_dbc, h.max_dba, h.max_dbc,
+  select h.station_id, h.hour_start, h.readings, h.events, h.sirens, v.leq_dba, v.leq_dbc, h.max_dba, h.max_dbc,
          coalesce(x.delta_hist, '{}'::jsonb), true
   from hourly h
   left join hist x on x.station_id = h.station_id and x.hour_start = h.hour_start
+  left join levels v on v.station_id = h.station_id and v.hour_start = h.hour_start
   where true
   on conflict (station_id, hour_start) do update
     set readings = excluded.readings, events = excluded.events, sirens = excluded.sirens,
