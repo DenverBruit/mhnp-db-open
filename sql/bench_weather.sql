@@ -11,7 +11,7 @@
 --      To end this exception (after about Dec 29): rerun weather_15min.sql, which restores the function.
 --   3. The last days of weather are fetched and the set-aside slots are rebuilt.
 --
--- WHAT TO RUN: paste this WHOLE file into the Supabase SQL editor and press Run. Safe to run again. Then, a minute later, run
+-- WHAT TO RUN: meter_test_times.sql first, then paste this WHOLE file into the Supabase SQL editor and press Run. Safe to run again. Then, a minute later, run
 --   select public.weather_collect(false);   and   select public.weather_aside_refresh(now() - interval '8 days', now());
 -- (the weather answers arrive a little after they are asked for).
 
@@ -25,6 +25,7 @@ security invoker
 set search_path = public
 as $$
   select case
+    when public.meter_test_slot(p_station, p_slot) then 'meter test'   -- our own tests at the monitor (meter_test_times.sql)
     when exists (select 1 from public.weather_hourly h
                  where h.station_id = p_station and h.hour_start = date_trunc('hour', p_slot)
                    and (coalesce(h.wind_mph, 0) >= 11 or coalesce(h.gust_mph, 0) >= 30))

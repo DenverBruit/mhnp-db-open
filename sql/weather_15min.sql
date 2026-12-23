@@ -23,14 +23,14 @@
 --      slots. It works best at night; in the daytime traffic hides the change. It needs 5 days of minute data at that hour
 --      before it gives an answer. Switch it off in weather_acoustic_on() if it ever misbehaves.
 --
--- WHAT DECIDES: weather_slot_reason(station, slot) returns 'wind', 'rain', 'rain (heard)' or null. in_weather_set_aside()
+-- WHAT DECIDES: weather_slot_reason(station, slot) returns 'meter test', 'wind', 'rain', 'rain (heard)' or null. in_weather_set_aside()
 -- (weather_counts.sql) now asks it, so every count on the site follows. The page reads weather_set_aside_slots() for the
 -- station panel and the spreadsheet. weather_flags (hour by hour, used by the heat map and the bursts chart) now marks an
 -- hour when ANY of its four slots is set aside.
 --
 -- Wind stays hourly (11 mph average or 30 mph gust in the hour), and a windy hour sets aside all four of its slots.
 --
--- NEEDS: weather_flags.sql, weather_counts.sql and research_data.sql already run. Safe to run more than once.
+-- NEEDS: weather_flags.sql, weather_counts.sql, research_data.sql and meter_test_times.sql already run. Safe to run more than once.
 -- Paste PART 1 whole and press Run. Then do the STEPS one at a time.
 
 -- ===== PART 1 ==============================================================================================================
@@ -79,7 +79,7 @@ returns timestamptz language sql immutable as $$
   select date_trunc('hour', p_ts) + make_interval(mins => (floor(extract(minute from p_ts) / 15) * 15)::int)
 $$;
 
--- 'wind', 'rain', 'rain (heard)' or null (not set aside)
+-- 'meter test', 'wind', 'rain', 'rain (heard)' or null (not set aside)
 create or replace function public.weather_slot_reason(p_station text, p_slot timestamptz)
 returns text
 language sql
@@ -88,6 +88,7 @@ security invoker
 set search_path = public
 as $$
   select case
+    when public.meter_test_slot(p_station, p_slot) then 'meter test'   -- our own tests at the monitor (meter_test_times.sql)
     when exists (select 1 from public.weather_hourly h
                  where h.station_id = p_station and h.hour_start = date_trunc('hour', p_slot)
                    and (coalesce(h.wind_mph, 0) >= 11 or coalesce(h.gust_mph, 0) >= 30))
