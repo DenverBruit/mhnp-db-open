@@ -1,14 +1,17 @@
 -- Pass sound score (research): how bass-heavy each pass sounded, scored second by second from its stored band series.
+-- (Dec 21 2026: first written as a view; on the live data the view timed out even with a filter, because the filter is not
+-- pushed through the per-second grouping, so it is a function that takes the station and the time window and filters first.)
 --
 -- WHY: a modified exhaust shows up as a broad hump at 50-160 Hz (and sometimes a narrow low tone) that dBA barely counts. The first
 -- draft flag (project note "modified exhaust flag draft v0", Dec 21 2026) scored one snapshot of bands at the loudest-dBC instant,
--- which can land on the wrong vehicle in a blended pass. This view scores every second of the pass and keeps the best second.
+-- which can land on the wrong vehicle in a blended pass. This function scores every second of the pass and keeps the best second.
 -- Research only: nothing on the site, in the public CSV, in an event rule or in a 311 report uses it. NOT a finding about any vehicle.
 --
--- WHAT IT ADDS (nothing existing changes, NO new table, cache or job: it is a view over noise_pass_series, which only passes
--- recorded with OCT_SERIES=1 or "all" have):
---   noise_pass_sound_score   one row per pass that has a series: station_id, start_at, seconds_used, bass_score, tone_score,
---                            best_t_s, flag_v0.
+-- WHAT IT ADDS (nothing existing changes, NO new table, cache or job: it is a function that reads noise_pass_series, which only
+-- passes recorded with OCT_SERIES=1 or "all" have):
+--   pass_sound_score(station, from, to)
+--                            one row per pass that has a series, started between from (inclusive) and to (exclusive):
+--                            station_id, start_at, seconds_used, bass_score, tone_score, best_t_s, flag_v0.
 --                            Per second of the pass (the readings of that whole second, powers averaged):
 --                              loudness  = C-weighted power sum of the 27 bands (the series keeps no dBC, so it is rebuilt)
 --                              bass      = 50-160 Hz bands (power sum, 6 bands) minus 500 Hz-2 kHz bands (power sum, 7 bands), dB
@@ -21,27 +24,36 @@
 --                            and the owner plans to set the real cutoff from estimated indoor perception. Use bass_score and
 --                            tone_score; treat flag_v0 as a convenience.
 --                            Levels are unweighted dB SPL with no calibration offset (same as oct_bands.sql), and the 20-31.5 Hz
---                            bands are not used. Public read-only like noise_pass_series_bands (security_invoker, select granted).
+--                            bands are not used. Read-only, security invoker (it only reads the public series). Ask for a window of a few days at a time.
 --
 -- Example, the ten most bass-heavy passes of one meter:
---     select * from public.noise_pass_sound_score where station_id = 'bench-zero' order by bass_score desc limit 10;
+--     select * from public.pass_sound_score('bench-zero', now() - interval '2 days', now()) order by bass_score desc limit 10;
 --
 -- WHAT TO RUN, AND IN WHAT ORDER: paste this WHOLE file into the Supabase SQL editor and press Run. Safe to run again. Run it AFTER
--- oct_band_series.sql (it reads that file's view). Database only: no meter or website change.
+-- oct_band_series.sql (it reads that file's view). If the earlier view version was run, this file drops it. Database only: no meter or website change.
 
-create or replace view public.noise_pass_sound_score
-with (security_invoker = true) as
+drop view if exists public.noise_pass_sound_score;
+
+create or replace function public.pass_sound_score(p_station text, p_from timestamptz, p_to timestamptz)
+returns table (station_id text, start_at timestamptz, seconds_used int, bass_score numeric, tone_score numeric, best_t_s int, flag_v0 boolean)
+language sql stable
+set search_path = public, pg_temp
+as $fn$
 with cw(band, w) as (
   -- C-weighting by third-octave band, 20 Hz to 8 kHz (dB)
   values ( 1, -6.2), ( 2, -4.4), ( 3, -3.0), ( 4, -2.0), ( 5, -1.3), ( 6, -0.8), ( 7, -0.5), ( 8, -0.3), ( 9, -0.2),
          (10, -0.1), (11,  0.0), (12,  0.0), (13,  0.0), (14,  0.0), (15,  0.0), (16,  0.0), (17,  0.0), (18,  0.0),
          (19,  0.0), (20,  0.0), (21, -0.2), (22, -0.3), (23, -0.5), (24, -0.8), (25, -1.3), (26, -2.0), (27, -3.0)
 ),
+b as (          -- the window first, so only these passes are read
+  select * from public.noise_pass_series_bands
+  where noise_pass_series_bands.station_id = p_station and noise_pass_series_bands.start_at >= p_from and noise_pass_series_bands.start_at < p_to
+),
 sec as (          -- one level per pass x whole second x band (powers averaged)
-  select station_id, start_at, floor(t_s)::int as s, band,
-         10 * log(avg(power(10::float8, level_db / 10.0))) as l
-  from public.noise_pass_series_bands
-  group by station_id, start_at, floor(t_s)::int, band
+  select b.station_id, b.start_at, floor(b.t_s)::int as s, b.band,
+         10 * log(avg(power(10::float8, b.level_db / 10.0))) as l
+  from b
+  group by b.station_id, b.start_at, floor(b.t_s)::int, b.band
 ),
 tone as (         -- strongest narrow peak in 50-250 Hz of each second
   select a.station_id, a.start_at, a.s,
@@ -67,17 +79,18 @@ scored as (
   from per_sec p
   join tone t using (station_id, start_at, s)
 )
-select station_id,
-       start_at,
-       count(*)::int as seconds_used,
-       round(max(bass_db)::numeric, 1) as bass_score,
-       round(max(tone_db)::numeric, 1) as tone_score,
-       (array_agg(s order by bass_db desc))[1]::int as best_t_s,
-       (max(bass_db) >= 9 or max(tone_db) >= 14) as flag_v0
-from scored
-where rel_db >= -10
-group by station_id, start_at;
+select sc.station_id,
+       sc.start_at,
+       count(*)::int,
+       round(max(sc.bass_db)::numeric, 1),
+       round(max(sc.tone_db)::numeric, 1),
+       (array_agg(sc.s order by sc.bass_db desc))[1]::int,
+       (max(sc.bass_db) >= 9 or max(sc.tone_db) >= 14)
+from scored sc
+where sc.rel_db >= -10
+group by sc.station_id, sc.start_at;
+$fn$;
 
-comment on view public.noise_pass_sound_score is 'Oct research: per pass, the best second of bass excess (50-160 Hz over 500 Hz-2 kHz) and of narrow low tone (50-250 Hz), over seconds within 10 dB of the loudest by C-weighted level. flag_v0 = bass_score >= 9 or tone_score >= 14 (draft cutoffs, a position on a continuum, not a verdict). Needs the pass series (OCT_SERIES). See sql/pass_sound_score.sql.';
-revoke all on public.noise_pass_sound_score from public, anon, authenticated;
-grant select on public.noise_pass_sound_score to anon, authenticated;
+comment on function public.pass_sound_score(text, timestamptz, timestamptz) is 'Oct research: per pass of one station started in a time window, the best second of bass excess (50-160 Hz over 500 Hz-2 kHz) and of narrow low tone (50-250 Hz), over seconds within 10 dB of the loudest by C-weighted level. flag_v0 = bass_score >= 9 or tone_score >= 14 (draft cutoffs, a position on a continuum, not a verdict). Needs the pass series (OCT_SERIES). See sql/pass_sound_score.sql.';
+revoke all on function public.pass_sound_score(text, timestamptz, timestamptz) from public, anon, authenticated;
+grant execute on function public.pass_sound_score(text, timestamptz, timestamptz) to anon, authenticated, service_role;
