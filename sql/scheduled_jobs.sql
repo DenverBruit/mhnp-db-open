@@ -47,7 +47,7 @@ select cron.schedule('burst-cache', '17 * * * *', 'select public.burst_cache_ref
 select cron.schedule('summary-cache', '4-59/10 * * * *', 'select public.summary_cache_refresh()');
 
 -- noise_daily.sql: add up each day for the meter panel's long-term view (minute 27 of every hour)
-select cron.schedule('noise-daily', '27 * * * *', 'select public.refresh_noise_daily(2)');
+select cron.schedule('noise-daily', '27 * * * *', 'select public.refresh_noise_daily(5)');
 
 -- admin_health.sql: record the database's size once a day (09:43 UTC)
 select cron.schedule('db-snapshot', '43 9 * * *', 'select public.take_db_snapshot()');
