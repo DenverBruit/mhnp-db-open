@@ -109,22 +109,25 @@ def every_case():
     return [(key, mph) for key in CONSTANTS for mph in SPEEDS_MPH]
 
 
-def largest_gap(extra_bass=0.0):
-    """The largest average gap of any vehicle, throttle, pavement and city speed, with 50 to 160 Hz raised by extra_bass dB."""
-    return max((gap_with(key, mph, extra_bass), key, mph) for key, mph in every_case())
+def largest_gap(extra_bass=0.0, low=50, high=160):
+    """The largest average gap of any vehicle, throttle, pavement and city speed, with low to high Hz raised by extra_bass dB."""
+    return max((gap_with(key, mph, extra_bass, low, high), key, mph) for key, mph in every_case())
 
 
-def gap_with(key, mph, extra_bass):
-    bands = [x + (extra_bass if f <= 160 else 0) for f, x in zip(BANDS_HZ, model_bands(CONSTANTS[key], mph)[0])]
+def gap_with(key, mph, extra_bass, low=50, high=160):
+    bands = [x + (extra_bass if low <= f <= high else 0) for f, x in zip(BANDS_HZ, model_bands(CONSTANTS[key], mph)[0])]
     a, c = dba_dbc(bands)
     return c - a
 
 
-def bass_error_needed(target=15.0):
-    """How many dB too low the model's bass (50 to 160 Hz) would have to be for some average vehicle to reach the target gap."""
+def bass_error_needed(low=50, high=160, target=15.0):
+    """How many dB too low the model's bass (low to high Hz) would have to be for some average vehicle to reach the target gap.
+    Infinity if even 40 dB isn't enough: at 160 Hz alone, dBA turns the sound down by less than 15 dB, so no error there can do it."""
     tenths = 0
-    while largest_gap(tenths / 10)[0] < target:
+    while largest_gap(tenths / 10, low, high)[0] < target:
         tenths += 1
+        if tenths > 400:
+            return float("inf")
     return tenths / 10
 
 
@@ -139,3 +142,5 @@ if __name__ == "__main__":
         worst = max(abs(model_bands(CONSTANTS[k], m)[1]) for k, m in every_case() if keep is None or k[2] in keep)
         print(f"Check: the bands add back to the model's own dBA within {worst:.2f} dB ({label})")
     print(f"The model's bass (50 to 160 Hz) would have to be {bass_error_needed():.1f} dB too low for any average to reach a gap of 15")
+    one = min(bass_error_needed(f, f) for f in BANDS_HZ if f <= 160)
+    print(f"Only 63 to 125 Hz: {bass_error_needed(63, 125):.1f} dB. Any single band: at least {one:.1f} dB")

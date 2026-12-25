@@ -18,6 +18,8 @@ for name, a, c, g in table:
 
 assert f"the largest average gap is {fbg.largest_gap()[0]:.1f} dB" in readme.replace("\n", " ")
 assert f"it takes {fbg.bass_error_needed():.1f} dB before any average reaches a gap of 15" in readme.replace("\n", " ")
+narrow, one = fbg.bass_error_needed(63, 125), min(fbg.bass_error_needed(f, f) for f in fbg.BANDS_HZ if f <= 160)
+assert f"{narrow:.1f} dB across 63 to 125 Hz, or at least {one:.1f} dB in any single band" in readme.replace("\n", " "), (narrow, one)
 miss = {avg: max(abs(fbg.model_bands(fbg.CONSTANTS[k], m)[1]) for k, m in fbg.every_case() if not avg or k[2] in ("Avg", "All"))
         for avg in (True, False)}
 assert re.search(rf"up to {miss[True]:.2f} dB on average pavement and {miss[False]:.2f} dB", readme), miss
