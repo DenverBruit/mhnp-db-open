@@ -31,6 +31,7 @@ PY, NODE = "py", "node"
 # (suite, file, how, status, note). status: ok | stale | skip
 # stale = known out of date (written against older code); skip = can't run without something missing here.
 TESTS_LIST = [
+    ("research", "research/test_federal_bass_gap.py", PY, "ok", ""),
     ("pi", "pi/test_capture_main.py", PY, "ok", ""),
     ("pi", "pi/test_episode.py", PY, "ok", ""),
     ("pi", "pi/test_episode_loop.py", PY, "ok", ""),
@@ -155,7 +156,7 @@ def build():
             shutil.copy2(p, t)
     # src/: Pi code and SQL, side by side as the chat sandboxes had them
     src = WORK / "src"; src.mkdir(parents=True)
-    link_flat(PI, src); link_flat(ROOT / "sql", src)
+    link_flat(PI, src); link_flat(ROOT / "sql", src); link_flat(ROOT / "research", src)
     # scratch the old sandboxes prepared by hand
     tmp = WORK / "tmp"
     for d in set(re.findall(r"/MHNP/tmp/([A-Za-z0-9_]+)/", "\n".join(
