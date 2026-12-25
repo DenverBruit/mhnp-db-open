@@ -6,6 +6,7 @@ the meter code. Published so that researchers, city staff and anyone else can ch
 | Folder | What's in it |
 |---|---|
 | `sql/` | Supabase migrations and tools, run in the Supabase SQL editor. Each file is idempotent and explains itself at the top. This is where an event is counted, where wind and rain readings are set aside, and where the access rules (row-level security and grants) live. |
+| `research/` | Worked calculations behind figures on the site, with their method and limits. `federal-bass-gap/`: how much bass the average vehicle makes, worked out from the federal traffic noise model. |
 | `tests/` | Tests for the Pi code (`tests/pi`, `tests/classifier`, `tests/device_auth`), the 311 filer (`tests/m311`) and the SQL (`tests/sql`). One command runs them (below). |
 
 Companion repo: **`mhnp-pi-open`**, the code that runs on every meter. The project's website is not part of these repos.
