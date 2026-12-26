@@ -16,6 +16,8 @@ python federal_bass_gap.py      # Python 3, nothing to install
 | Heavy truck | 77.2 | 84.1 | 6.9 |
 | Heavy truck, full throttle | 81.0 | 87.5 | 6.5 |
 
+Gaps are worked out before rounding, so a row can look 0.1 off (the car is 70.169 - 63.033 = 7.136).
+
 The dBA comes from the federal model. **The dBC and the gap are our arithmetic, not federal figures.** FHWA has not reviewed them.
 
 ## The federal side
@@ -41,7 +43,8 @@ The site's table uses 30 mph and average pavement (motorcycles have one set of c
 throttle and pavement at 30, 35 and 40 mph, the largest average gap is 8.6 dB.
 
 **If the model's bass is off.** The bass bands set most of the dBC, and the model's curves are smoothed. Raising every band from
-50 to 160 Hz together, it takes 9.1 dB before any average reaches a gap of 15.
+50 to 160 Hz together, it takes 9.1 dB before any average reaches a gap of 15. An error
+in a narrower range would have to be bigger: 10.1 dB across 63 to 125 Hz, or at least 13.5 dB in any single band.
 
 ## Our side
 
@@ -85,6 +88,13 @@ where p.station_id = '<monitor>' and p.peak_at >= '<from>' and p.peak_at < '<to>
 
 ## What this does not show
 
+- **That rumbles are a separate group.** We only count passes with a gap over 15 dB, so a typical gap near 15 is partly built in.
+  The comparison shows that our line sits far above the average vehicle. It doesn't show a natural split between "rumblers" and
+  everyone else. Two checks are consistent with that:
+  - **Below 50 Hz.** The federal bands start at 50 Hz and our monitors hear lower. With everything below 50 Hz removed from the 235
+    rumbles, the middle gap is 14.4 instead of 14.8.
+  - **Other vehicles at the same spot.** On the same dates, measured the same way, the middle gap was about 1 dB for 28 cars that
+    sounded stock and about 4 dB for 56 trucks. One person labeled them by ear, and only passes loud enough to be saved are included.
 - **How much single vehicles vary.** The federal figures are averages. Some trucks will have a larger gap than their average.
 - **Why any one vehicle was loud,** or that it broke a law.
 - **Whether the federal sample left out modified or faulty exhausts.** We don't know how the vehicles were chosen.
