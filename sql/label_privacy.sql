@@ -72,8 +72,8 @@ select p.station_id, p.start_at, p.peak_at,
        p.duration_s, p.seconds, p.lae, p.lce, p.base_dba, p.base_dbc,
        p.is_event,
        e."timestamp" as event_at, e.event_class,
-       case e.event_class when 'A' then 'Very loud' when 'LF' then 'Intense rumble'
-                          when 'A_LF' then 'Very loud + intense rumble' end as category,
+       case e.event_class when 'A' then 'Intense roar' when 'LF' then 'Intense rumble'
+                          when 'A_LF' then 'Intense roar + rumble' end as category,
        e.is_siren, null::text as audio_group, coalesce(e.n, 0)::int as events_in_pass,
        (extract(hour from coalesce(p.peak_at, p.start_at) at time zone 'America/Denver') >= 22
         or extract(hour from coalesce(p.peak_at, p.start_at) at time zone 'America/Denver') < 7) as quiet_hours,
