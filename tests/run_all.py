@@ -32,6 +32,7 @@ PY, NODE = "py", "node"
 # stale = known out of date (written against older code); skip = can't run without something missing here.
 TESTS_LIST = [
     ("research", "research/test_federal_bass_gap.py", PY, "ok", ""),
+    ("research", "research/test_tires_vs_engine.py", PY, "ok", ""),
     ("pi", "pi/test_capture_main.py", PY, "ok", ""),
     ("pi", "pi/test_episode.py", PY, "ok", ""),
     ("pi", "pi/test_episode_loop.py", PY, "ok", ""),
