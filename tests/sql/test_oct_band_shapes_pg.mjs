@@ -95,6 +95,11 @@ r = await q(`select * from public.band_shapes(90) where grp = 'rest'`);
 assert.strictEqual(r.length, 27);
 assert.strictEqual(r[0].n_passes, 20);
 
+// asking for one group gives that group only, with the same numbers as asking for all three
+const all3 = await q(`select grp, band, n_passes, median from public.band_shapes(90) where grp = 'rest' order by band`);
+const one = await q(`select grp, band, n_passes, median from public.band_shapes(90, '2026-12-18 07:00:00+00', array['rest']) order by band`);
+assert.deepStrictEqual(one, all3, 'p_groups = rest returns exactly the rest rows');
+assert.strictEqual((await q(`select count(*)::int n from public.band_shapes(90, null, array['nothing'])`))[0].n, 0);
 await db.exec('grant select on public.noise_passes to anon, authenticated');   // as in passes.sql
 await db.exec('grant select on public.weather_aside to anon, authenticated');  // as in speedup.sql
 await db.exec(`set role anon`);
