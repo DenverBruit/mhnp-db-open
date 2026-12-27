@@ -4,7 +4,7 @@
 -- of the 27 third-octave bands for loud-by-dBA passes, rumble passes and everything else. One small answer (3 groups x 27 bands),
 -- so the site can fetch it through its edge cache instead of pulling every pass.
 --
--- WHAT IT ADDS: one function, band_shapes(p_days, p_since). No table, no cache, no summary, no scheduled job, nothing stored: it reads
+-- WHAT IT ADDS: one function, band_shapes(p_days, p_since, p_groups). No table, no cache, no summary, no scheduled job, nothing stored: it reads
 -- noise_passes and weather_aside (both already readable by the API) when asked. A legacy sensor, or a pass without a full set of
 -- bands, is left out.
 --
@@ -25,17 +25,23 @@
 -- Because 'rumble' is chosen by dBC, it is bass-heavy by construction: the chart's point is HOW the shape differs and by how
 -- much, not that it differs at all. Say so next to the chart.
 --
---   band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 07:00:00+00')   returns one row per group x band:
+--   band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 07:00:00+00', p_groups text[] default null)   returns one row per group x band:
 --     grp text, band int (1 = 20 Hz ... 27 = 8 kHz), hz real, n_passes int (passes in the group),
 --     p25 real, median real, p75 real   (dB, unweighted SPL, 125 ms, no calibration offset; see oct_bands.sql),
 --     first_day date, last_day date     (Denver days of the earliest and latest pass in the group, so the site can say what it covers)
 --   A group with fewer than 20 passes returns no rows, so a few passes never get drawn as if they were a pattern.
 --   p_days looks back from now (1 to 3650); anything else is treated as 90.
+--   p_groups limits the answer to some groups, e.g. '{rumble}' (null = all three). The 'rest' group is most of the passes, so asking
+--   only for the group a page draws is several times faster; the other groups' numbers do not change.
 --
 -- Example:  select * from public.band_shapes(30) order by grp, band;
 --
 -- PUBLIC: aggregates only, no station, no single pass; the only times are the first and last day of each group. Granted to anon and
 -- authenticated like pass_counts().
+--
+-- SPEED (Dec 27 2026): the anonymous API role is cut off after 3 seconds. The weather test used to call in_weather_set_aside() for every pass
+-- (about 1.1 s of the 2.1 s total, and growing every day), so the site's calls failed with a 500. It is now a plain anti-join on the same
+-- 15-minute slot (about 0.04 s). Same answer; only the speed changed.
 --
 -- WHAT TO RUN, AND IN WHAT ORDER: paste this WHOLE file into the Supabase SQL editor and press Run. Safe to run again. Run it AFTER
 -- oct_bands.sql (it reads the columns that file adds) and speedup.sql (weather_aside). Database only: no meter change. It replaces the
@@ -44,7 +50,8 @@
 
 drop function if exists public.band_shapes(int);
 drop function if exists public.band_shapes(int, timestamptz);   -- the default start changed Dec 20 (evening); grants are re-made below
-create or replace function public.band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 07:00:00+00')
+drop function if exists public.band_shapes(int, timestamptz, text[]);   -- p_groups added Dec 27
+create or replace function public.band_shapes(p_days int default 90, p_since timestamptz default '2026-12-18 07:00:00+00', p_groups text[] default null)
 returns table (grp text, band int, hz real, n_passes int, p25 real, median real, p75 real, first_day date, last_day date)
 language sql
 stable
@@ -57,19 +64,23 @@ as $$
            (25, 5000.0), (26, 6300.0), (27, 8000.0)
   ),
   grouped as (
-    select case
-             when p.dba_at_max_dbc is not null
-              and p.max_dbc - p.dba_at_max_dbc > 15
-              and greatest(p.max_dba, p.max_dbc) >= 85 then 'rumble'
-             when p.max_dba >= 85 then 'dba'
-             else 'rest'
-           end as grp,
-           p.bands_at_max_dba, p.bands_at_max_dbc, p.start_at
-    from public.noise_passes p
-    where p.start_at >= greatest(now() - make_interval(days => case when p_days between 1 and 3650 then p_days else 90 end),
-                                 coalesce(p_since, '-infinity'::timestamptz))
-      and p.bands_at_max_dba is not null and p.bands_at_max_dbc is not null
-      and not public.in_weather_set_aside(p.station_id, p.start_at)
+    select x.grp, x.bands_at_max_dba, x.bands_at_max_dbc, x.start_at
+    from (select case
+                   when p.dba_at_max_dbc is not null
+                    and p.max_dbc - p.dba_at_max_dbc > 15
+                    and greatest(p.max_dba, p.max_dbc) >= 85 then 'rumble'
+                   when p.max_dba >= 85 then 'dba'
+                   else 'rest'
+                 end as grp,
+                 p.bands_at_max_dba, p.bands_at_max_dbc, p.start_at, p.station_id
+          from public.noise_passes p
+          where p.start_at >= greatest(now() - make_interval(days => case when p_days between 1 and 3650 then p_days else 90 end),
+                                       coalesce(p_since, '-infinity'::timestamptz))
+            and p.bands_at_max_dba is not null and p.bands_at_max_dbc is not null) x
+    where (p_groups is null or x.grp = any(p_groups))
+      and not exists (select 1 from public.weather_aside w          -- same test as in_weather_set_aside(), written out: the function
+                      where w.station_id = x.station_id              -- cannot be inlined, and calling it once per pass took over a second,
+                        and w.slot_start = to_timestamp(floor(extract(epoch from x.start_at) / 900) * 900))   -- near the API's 3 s limit
   ),
   chosen as (
     select g.grp, g.start_at, row_number() over () as pass_id,
@@ -100,7 +111,7 @@ as $$
   order by u.grp, u.band;
 $$;
 
-comment on function public.band_shapes(int, timestamptz) is 'Oct research and the Volume vs. Rumble chart: median and middle-50% level in each of the 27 third-octave bands for rumble, dba and rest passes over the last p_days, from p_since on (default: from Dec 18 2026, after the calibration testing), wind and rain slots left out, with the first and last Denver day of each group. Aggregates only; groups under 20 passes return nothing.';
+comment on function public.band_shapes(int, timestamptz, text[]) is 'Oct research and the Volume vs. Rumble chart: median and middle-50% level in each of the 27 third-octave bands for rumble, dba and rest passes over the last p_days, from p_since on (default: from Dec 18 2026, after the calibration testing), wind and rain slots left out, with the first and last Denver day of each group. Aggregates only; groups under 20 passes return nothing.';
 
-revoke all on function public.band_shapes(int, timestamptz) from public;
-grant execute on function public.band_shapes(int, timestamptz) to anon, authenticated, service_role;
+revoke all on function public.band_shapes(int, timestamptz, text[]) from public;
+grant execute on function public.band_shapes(int, timestamptz, text[]) to anon, authenticated, service_role;
