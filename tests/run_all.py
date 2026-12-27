@@ -100,6 +100,7 @@ TESTS_LIST = [
     ("sql", "sql/test_backup_alerts.py", PY, "ok", ""),
     ("sql", "sql/test_scheduled_jobs.py", PY, "ok", ""),
     ("sql", "sql/test_backup_logins.py", PY, "ok", ""),
+    ("sql", "sql/test_reindex_noise_logs.py", PY, "ok", ""),
     ("sql", "sql/test_research_set_asides.py", PY, "ok", ""),
     ("sql", "sql/test_label_privacy.py", PY, "ok", ""),
 ]

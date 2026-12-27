@@ -169,6 +169,11 @@ begin
   item := '-- remove_unused.sql (one-time tidy-up, Dec 6 2026)'; status := 'INFO';
   detail := case when to_regclass('public.noise_hourly_delta_hist_backup_nov15') is null then 'ran (the Nov 15 backup table is gone)' else 'not run (the Nov 15 backup table is still there; nothing uses it)' end;
   return next;
+  item := '-- reindex_noise_logs.sql (rebuilds the noise_logs indexes after the nightly trim; Dec 27 2026)';
+  status := case when pg_indexes_size('public.noise_logs') > 40 * 1048576 and pg_indexes_size('public.noise_logs') > 3 * pg_relation_size('public.noise_logs') then 'CHECK' else 'INFO' end;
+  detail := 'noise_logs: indexes ' || (pg_indexes_size('public.noise_logs') / 1048576) || ' MB, data ' || (pg_relation_size('public.noise_logs') / 1048576) || ' MB'
+            || case when status = 'CHECK' then ' - the indexes have swollen: run sql/reindex_noise_logs.sql again' else ' (a healthy table has indexes about the size of its data or less)' end;
+  return next;
   item := '-- scheduled_jobs.sql (all pg_cron jobs, for a restore)'; status := 'INFO';
   have := 0;
   if has_cron then execute 'select count(*) from cron.job' into have; end if;
