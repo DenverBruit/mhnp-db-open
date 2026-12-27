@@ -1,7 +1,8 @@
 # Tires or engine: what dBA and dBC each pick up
 
 The site says that on a typical car at a steady 30 mph, dBA mostly hears the tires, while dBC picks up more of the engine and exhaust.
-This page shows where that comes from. Run it yourself:
+It also says that neither a typical car's tires nor its engine can explain the rumbles we count. This page shows where both come from.
+Run it yourself:
 
 ```bash
 python tires_vs_engine.py      # Python 3, nothing to install
@@ -42,6 +43,26 @@ For each of eight octave bands (63 Hz to 8,000 Hz), with speed `v` in km/h:
 | Motorcycle | 7.5 | 6.3 | 4.9 |
 
 Every one is far below the 15 dB in our rumble rule, as in the federal model (`../federal-bass-gap`).
+
+## Why a typical car can't explain our rumbles
+
+These are all in dBC at 50 ft, taken when the dBA is loudest. The car figures are the federal averages at 30 mph, and the rumble is the
+middle of the 235 in `../federal-bass-gap`.
+
+| | dBC | Sound energy in dBC |
+|---|---|---|
+| Average car, steady | 70.2 | 1 |
+| Average car, full throttle | 75.5 | 3 times |
+| Typical rumble we count | 86.5 | 43 times |
+
+- **Tires:** if the car's tires are 40% of its dBC, they would be about 1% of our typical rumble. This combines the federal level with
+  the European split, so treat it as rough.
+- **Engine:** even at full throttle, the average car has about one twelfth of the rumble's energy.
+- **Heavy trucks:** the average one at full throttle does reach 87.5 dBC, but it is also loud in dBA (81), so its gap is only 6.5. Our
+  typical rumble reads 74 dBA and a gap of about 15.
+
+So something is putting out far more bass than a typical vehicle does. A modified exhaust is one likely cause, but the readings can't
+show what made any one rumble.
 
 ## A check against the federal model
 

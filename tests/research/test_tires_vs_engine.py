@@ -34,4 +34,12 @@ for throttle in ("Cruise", "Full"):
     tires, engine = 30 ** (A / 10) * 10 ** (B / 10), 10 ** (C / 10)
     share.append(tires / (tires + engine))
 assert f"tires are {share[0]:.0%} of an average car's dBA at a steady 30 mph and {share[1]:.0%} at full throttle" in flat, share
+
+# the rumble comparison: its car levels are the federal script's, and the README states the results
+steady, full = (fbg.average_vehicle("Au", t, "Avg", 30)[1] for t in ("Cruise", "Full"))
+assert abs(steady - tve.CAR_STEADY_DBC) < 0.01 and abs(full - tve.CAR_FULL_THROTTLE_DBC) < 0.01, (steady, full)
+x_steady, x_full, tire_part = tve.rumble_vs_car()
+assert (round(x_steady), round(x_full), round(x_steady / x_full), round(100 * tire_part)) == (43, 12, 3, 1), (x_steady, x_full, tire_part)
+assert f"| Average car, steady | {steady:.1f} | 1 |" in readme and f"| Average car, full throttle | {full:.1f} | 3 times |" in readme
+assert f"| Typical rumble we count | {tve.OUR_RUMBLE_DBC} | 43 times |" in readme
 print("ok")

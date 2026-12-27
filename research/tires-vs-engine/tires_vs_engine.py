@@ -1,6 +1,6 @@
 """How much of an average vehicle's sound is tires and how much is engine and exhaust, in dBA and in dBC.
 
-Prints the figures behind the "dBA mostly hears the tires" card on milehighnoiseproject.org. README.md here explains the method and
+Prints the figures behind the "A typical car can't explain these rumbles" card on milehighnoiseproject.org. README.md here explains the method and
 its limits. Needs only Python 3:
 
     python tires_vs_engine.py
@@ -27,6 +27,10 @@ TABLE_F1 = {
     "Motorcycle": ("4b", None, None,
             [99.9, 101.9, 96.7, 94.4, 95.2, 94.7, 92.1, 88.6], [3.2, 5.9, 11.9, 11.6, 11.5, 12.6, 11.1, 12.0]),
 }
+
+# dBC at 50 ft when the dBA is loudest. The two cars are the federal averages worked out in ../federal-bass-gap (30 mph, average
+# pavement); the rumble is our own typical one there (the middle of 235).
+CAR_STEADY_DBC, CAR_FULL_THROTTLE_DBC, OUR_RUMBLE_DBC = 70.17, 75.54, 86.5
 
 
 def a_weight(f):
@@ -59,9 +63,18 @@ def split(vehicle, mph):
     return share["dBA"], share["dBC"], 10 * log10(total["dBC"] / total["dBA"])
 
 
+def rumble_vs_car():
+    """How our typical rumble compares with the average car: energy ratios in dBC, and the share the car's tires could account for."""
+    times = lambda low: 10 ** ((OUR_RUMBLE_DBC - low) / 10)
+    return times(CAR_STEADY_DBC), times(CAR_FULL_THROTTLE_DBC), split("Car", 30)[1] / times(CAR_STEADY_DBC)
+
+
 if __name__ == "__main__":
     print(f"{'Average vehicle':22s}{'speed':>8s}{'tires, dBA':>12s}{'tires, dBC':>12s}{'gap':>7s}")
     for vehicle in TABLE_F1:
         for mph in (20, 30, 45):
             a, c, gap = split(vehicle, mph)
             print(f"{vehicle:22s}{mph:4d} mph{a:12.0%}{c:12.0%}{gap:7.1f}")
+    steady, full, tires = rumble_vs_car()
+    print(f"\nOur typical rumble has {steady:.0f} times the dBC energy of the average car at a steady 30 mph, and {full:.0f} times at full throttle")
+    print(f"The average car's tires would be {tires:.1%} of it")
