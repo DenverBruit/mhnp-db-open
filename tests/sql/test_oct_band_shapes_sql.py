@@ -21,7 +21,8 @@ final = code.split("select u.grp")[1]
 assert "station_id" not in final and "start_at" not in final        # no station and no single pass time in the answer
 assert "first_day date, last_day date" in code and "at time zone 'America/Denver'" in code
 assert "coalesce(p_since" in code and "greatest(now() - make_interval" in code     # window = the later of p_days and p_since
-assert "not public.in_weather_set_aside(p.station_id, p.start_at)" in code           # same wind/rain rule as every count on the site
+assert "not exists (select 1 from public.weather_aside w" in code and "w.slot_start = to_timestamp(floor(extract(epoch from p.start_at) / 900) * 900)" in code   # same wind/rain slot as every count on the site (written out: in_weather_set_aside() per pass was too slow for the API's 3 s limit)
+assert "not public.in_weather_set_aside" not in code
 assert "revoke all on function public.band_shapes(int, timestamptz) from public" in code
 assert "grant execute on function public.band_shapes(int, timestamptz) to anon, authenticated, service_role" in code
 wi = open("/MHNP/src/whats_installed.sql").read()
