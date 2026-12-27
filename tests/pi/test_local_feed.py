@@ -41,6 +41,33 @@ f3 = lf.LocalFeed()
 for i in range(lf.MAX_EVENTS + 25): f3.add_event(f"2026-10-03T20:00:{i % 60:02d}.000+00:00", 90, 95, "A")
 assert len(f3.snapshot(None)["events"]) == lf.MAX_EVENTS and f3.snapshot(None)["events"][-1]["seq"] == lf.MAX_EVENTS + 25, "old events fall off, newest kept"
 
+# ---- near misses (Dec 27 2026): passes the rules did not count but that reached the dBC floor with a bass gap of 10+ dB, for the spotter page
+row = lambda **kw: {**dict(is_event=False, max_dba=76.0, max_dbc=88.0, dba_at_max_dbc=75.0, peak_at="2026-10-03T20:00:10.000+00:00"), **kw}
+cases = [("gap 13 at 88 dBC", row(), True), ("gap exactly 10 at exactly the 85 dBC floor", row(max_dbc=85.0, dba_at_max_dbc=75.0), True),
+         ("gap 15.0 that just missed the rumble rule", row(max_dbc=89.5, dba_at_max_dbc=74.5), True), ("gap 9.9", row(max_dbc=88.0, dba_at_max_dbc=78.1), False),
+         ("gap 12 but only 84.9 dBC", row(max_dbc=84.9, dba_at_max_dbc=72.9), False), ("a pass the rules counted", row(is_event=True), False),
+         ("no dBA read with the dBC peak", row(dba_at_max_dbc=None), False), ("no pass", None, False)]
+for name, r, want in cases:
+    assert main.is_near_miss(r) is want, (name, r, main.is_near_miss(r))
+assert main.NEAR_MISS_GAP_DB == 10.0
+f4 = lf.LocalFeed(); assert f4.snapshot(None)["near_misses"] == [], "no near misses yet: an empty list, not a missing key"
+f4.add_near_miss("2026-10-03T20:00:10.000+00:00", 74.64, 88.23); f4.add_near_miss("2026-10-03T20:01:10.000+00:00", 75.0, 89.0)
+n4 = f4.snapshot(None)["near_misses"]
+assert [n["seq"] for n in n4] == [1, 2] and n4[0] == {"seq": 1, "ts": "2026-10-03T20:00:10.000+00:00", "dba": 74.64, "dbc": 88.23}, n4
+assert f4.snapshot(None)["events"] == [], "a near miss is not an event"
+f5 = lf.LocalFeed()
+for i in range(lf.MAX_EVENTS + 25): f5.add_near_miss(f"2026-10-03T20:00:{i % 60:02d}.000+00:00", 75, 88)
+assert len(f5.snapshot(None)["near_misses"]) == lf.MAX_EVENTS and f5.snapshot(None)["near_misses"][-1]["seq"] == lf.MAX_EVENTS + 25, "old near misses fall off, newest kept"
+# the real sensor loop and pass tracker: a vehicle at 88 dBC / 75 dBA (gap 13) closes as a pass the rules did not count
+f6 = lf.LocalFeed(); main.local_feed = f6
+ev6, _, _ = run_loop([Q] * 6 + vehicle(peak_c=88, peak_a=75) + [Q] * 8 + vehicle(peak_c=94, peak_a=73) + [Q] * 8 + vehicle(peak_c=90, peak_a=82) + [Q] * 8, "episode")
+main.local_feed = None
+n6 = f6.snapshot("m")["near_misses"]
+assert len(ev6) == 1 and ev6[0]["cls"] == "LF", [(e["cls"], e["dba"], e["dbc"]) for e in ev6]
+assert len(n6) == 1 and n6[0]["dbc"] == 88.0 and n6[0]["dba"] == 75.0 and n6[0]["ts"].startswith("2026-10-03T20:00:1"), n6
+assert [e["dbc"] for e in f6.snapshot("m")["events"]] == [round(ev6[0]["dbc"], 2)], "the counted vehicle is an event only; the gap-8 vehicle is neither"
+print("near misses: truth table, feed, trimming, and the real loop (1 near miss, 1 event, 1 neither)")
+
 # ---- who may ask
 ok_addr = ["192.168.1.20", "10.0.0.7", "172.16.4.4", "127.0.0.1", "169.254.3.3", "::1", "fe80::1%wlan0", "::ffff:192.168.1.20"]
 bad_addr = ["8.8.8.8", "93.184.216.34", "2001:4860:4860::8888", "::ffff:8.8.8.8", "", "not-an-address"]
@@ -60,7 +87,7 @@ def get(path, method="GET"):
     except urllib.error.HTTPError as e: return e.code, dict(e.headers), e.read()
 st, hd, body = get("/live"); d = json.loads(body)
 assert st == 200 and hd["Content-Type"] == "application/json" and hd["Cache-Control"] == "no-store" and hd["X-Content-Type-Options"] == "nosniff"
-assert d["station"] == "meter-01" and len(d["events"]) == 5 and d["latest"] and "open" in d, d
+assert d["station"] == "meter-01" and len(d["events"]) == 5 and d["latest"] and "open" in d and d["near_misses"] == [], d
 st, hd, body = get("/live?x=1"); assert st == 200, "a query string is ignored"
 st, hd, body = get("/"); assert st == 200 and hd["Content-Type"].startswith("text/html") and body == page.read_bytes()
 st, _, body = get("/spotter.html"); assert st == 200 and body == page.read_bytes()
