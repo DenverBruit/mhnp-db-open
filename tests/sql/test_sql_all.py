@@ -113,4 +113,12 @@ print("after trimming, a full backfill can only rebuild hours that still have ro
 db2 = None
 # 6) the one-time order matters: backfill first, trim second (the file says so)
 assert "select public.rollup_noise_hourly(24 * 400);" in sql_file and sql_file.index("rollup_noise_hourly(24 * 400)") < sql_file.index("select public.prune_noise_logs(72);")
+# 7) the nightly trim ends with a REINDEX of noise_logs (Dec 27 2026): after the delete, before the return, nowhere else
+fn = sql_file[sql_file.index("create or replace function public.prune_noise_logs"):]
+fn = fn[:fn.index("$fn$;", fn.index("$fn$") + 4) + 5]
+assert fn.count("reindex table public.noise_logs;") == 1, "exactly one REINDEX in prune_noise_logs()"
+assert fn.index("delete from public.noise_logs") < fn.index("reindex table public.noise_logs;") < fn.index("return n;"), "reindex comes after the delete and before the return"
+assert "concurrently" not in fn.lower(), "REINDEX CONCURRENTLY cannot run inside a function"
+assert sql_file.count("reindex table") == 1, "no other REINDEX in the retention file"
+assert "nightly trim rebuilds them" in open("/MHNP/src/whats_installed.sql").read(), "whats_installed reports whether the nightly reindex is in"
 print("ALL SQL LOGIC OK")

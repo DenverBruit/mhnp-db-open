@@ -172,7 +172,9 @@ begin
   item := '-- reindex_noise_logs.sql (rebuilds the noise_logs indexes after the nightly trim; Dec 27 2026)';
   status := case when pg_indexes_size('public.noise_logs') > 40 * 1048576 and pg_indexes_size('public.noise_logs') > 3 * pg_relation_size('public.noise_logs') then 'CHECK' else 'INFO' end;
   detail := 'noise_logs: indexes ' || (pg_indexes_size('public.noise_logs') / 1048576) || ' MB, data ' || (pg_relation_size('public.noise_logs') / 1048576) || ' MB'
-            || case when status = 'CHECK' then ' - the indexes have swollen: run sql/reindex_noise_logs.sql again' else ' (a healthy table has indexes about the size of its data or less)' end;
+            || case when status = 'CHECK' then ' - the indexes have swollen: run sql/reindex_noise_logs.sql again' else ' (a healthy table has indexes about the size of its data or less)' end
+            || case when pg_get_functiondef('public.prune_noise_logs(integer, integer, real)'::regprocedure) ilike '%reindex table public.noise_logs%'
+                    then '; the nightly trim rebuilds them' else '; the nightly trim does not rebuild them yet: paste sql/noise_logs_retention.sql' end;
   return next;
   item := '-- scheduled_jobs.sql (all pg_cron jobs, for a restore)'; status := 'INFO';
   have := 0;

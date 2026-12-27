@@ -30,6 +30,10 @@
 -- PART 8 (one time) takes them out. Never run rollup_noise_hourly with a long window after routine readings have been
 -- trimmed: hours whose routine readings are gone would be rewritten without them.
 --
+-- Dec 27 2026 CHANGE: prune_noise_logs() now ends with REINDEX TABLE public.noise_logs (see the note inside the function). Without it the
+--   indexes swelled to six times the data between nightly trims. To install: paste this whole file and press Run (safe on a live
+--   database); the 02:15 Denver run then rebuilds the indexes by itself. The cron job (noise-prune) does not change.
+--
 -- Dec 21 2026 CHANGE: leq_dba and leq_dbc now come from the minute summaries (noise_minute), which average every
 -- quarter-second reading. Before, they averaged the rows in noise_logs: one spot reading every 15 seconds PLUS one extra row
 -- for each loud event, holding its peak. That counted a peak lasting a moment as if it lasted 15 seconds, so the hourly
@@ -241,6 +245,12 @@ begin
     limit p_batch
   );
   get diagnostics n = row_count;
+  -- Dec 27 2026: rebuild the table's indexes after trimming. The trim leaves a few kept rows (events) scattered through old index
+  -- pages, and new rows only ever go at the end, so those pages are never reused: on Dec 27 the indexes were 136 MB for 23 MB of
+  -- data (reindex_noise_logs.sql took them to 13 MB). This takes a few seconds on a table of about 36 MB; writes to noise_logs wait
+  -- until the job ends. The rows this very call just deleted still sit in the new indexes until autovacuum clears them, and the
+  -- next night's rebuild drops them.
+  reindex table public.noise_logs;
   return n;
 end
 $fn$;
