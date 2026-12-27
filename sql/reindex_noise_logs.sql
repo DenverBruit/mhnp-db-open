@@ -15,8 +15,9 @@
 -- about 10 to 15 MB). The shrink shows on disk at once.
 --
 -- WATCH FOR: the bloat comes back slowly, because the trim keeps deleting. Look at the "size check" below (or the line for this file
--- in whats_installed()) about once a week. If the indexes are again several times the size of the data, run this file again; if
--- that is every week, add the REINDEX line to prune_noise_logs() instead (an existing job, not a new one).
+-- in whats_installed()) about once a week. If the indexes are again several times the size of the data, run this file again.
+-- Dec 27 2026: noise_logs_retention.sql now also does this REINDEX at the end of the nightly prune_noise_logs(), so once that file is
+-- pasted this one is only needed for a manual rebuild.
 
 -- ===== 1. size check BEFORE (read-only; note the numbers) =======================================================
 select pg_size_pretty(pg_relation_size('public.noise_logs'))  as table_data,
