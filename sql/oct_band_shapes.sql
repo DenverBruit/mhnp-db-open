@@ -37,6 +37,10 @@
 -- PUBLIC: aggregates only, no station, no single pass; the only times are the first and last day of each group. Granted to anon and
 -- authenticated like pass_counts().
 --
+-- SPEED (Dec 27 2026): the anonymous API role is cut off after 3 seconds. The weather test used to call in_weather_set_aside() for every pass
+-- (about 1.1 s of the 2.1 s total, and growing every day), so the site's calls failed with a 500. It is now a plain anti-join on the same
+-- 15-minute slot (about 0.04 s). Same answer; only the speed changed.
+--
 -- WHAT TO RUN, AND IN WHAT ORDER: paste this WHOLE file into the Supabase SQL editor and press Run. Safe to run again. Run it AFTER
 -- oct_bands.sql (it reads the columns that file adds) and speedup.sql (weather_aside). Database only: no meter change. It replaces the
 -- earlier one-argument band_shapes(int) (the result gained two columns, so the old one is dropped first); run this BEFORE the website
@@ -69,7 +73,9 @@ as $$
     where p.start_at >= greatest(now() - make_interval(days => case when p_days between 1 and 3650 then p_days else 90 end),
                                  coalesce(p_since, '-infinity'::timestamptz))
       and p.bands_at_max_dba is not null and p.bands_at_max_dbc is not null
-      and not public.in_weather_set_aside(p.station_id, p.start_at)
+      and not exists (select 1 from public.weather_aside w          -- same test as in_weather_set_aside(), written out: the function
+                      where w.station_id = p.station_id              -- cannot be inlined, and calling it once per pass took over a second,
+                        and w.slot_start = to_timestamp(floor(extract(epoch from p.start_at) / 900) * 900))   -- near the API's 3 s limit
   ),
   chosen as (
     select g.grp, g.start_at, row_number() over () as pass_id,
