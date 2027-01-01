@@ -58,10 +58,8 @@ alter function public.weather_slot_of(timestamptz) set search_path = public;
 notify pgrst, 'reload schema';
 
 -- ===== NOTE: stations =======================================================================================================
--- stations has two read rules: "public can read active stations" (is_active) and "Allow public read access" (all rows).
--- Left as is. All 12 stations are active today, so dropping the second changes nothing now; later it would decide whether a
--- retired monitor (is_active false) still appears on the map. To hide retired monitors:
---   drop policy "Allow public read access" on public.stations;
+-- The public reads active stations only (stations_public.sql), so a retired monitor (is_active false) leaves the map. Its
+-- readings stay in the database.
 
 -- ===== UNDO (one block at a time, without the leading "--") ================================================================
 -- create policy "Allow public insert noise_logs" on public.noise_logs for insert to public with check (true);
