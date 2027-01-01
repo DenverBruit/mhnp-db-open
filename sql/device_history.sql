@@ -41,6 +41,7 @@ create table if not exists public.device_history (
 create index if not exists device_history_serial_idx on public.device_history (hardware_serial, id desc);
 alter table public.device_history enable row level security;
 select public.grant_api_access('public.device_history');          -- private: only the secret key by default
+revoke all on table public.device_history from anon, authenticated;   -- also drop any default grant
 
 -- Writes a history row when the setup differs from the last one recorded for this Pi. An empty sensor model or ID means "not
 -- read yet" (just after a restart), so the last known one is carried over. A failure here never blocks a meter's check-in.
