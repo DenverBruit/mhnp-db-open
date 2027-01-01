@@ -29,7 +29,7 @@ so it is compared in dBC, and there it is a smaller multiple.
 ## What this does not show
 
 - **It is sound energy, not loudness.** To the ear, the loud one is about four to five times as loud as an average car, not 100 times.
-- **The meters are not yet calibrated to their final settings.** Both figures may move.
+- **These figures use December 2026 readings, taken before the January 1, 2027 calibration.** Both may move.
 - **It does not say how often.** The multiple describes a typical counted vehicle, not traffic as a whole.
 - **It depends on the car's speed.** Against a car at 30 mph, both multiples are larger (the rumble is 43 times).
 - **Why any one vehicle was loud.** A reading cannot show that an exhaust was modified.

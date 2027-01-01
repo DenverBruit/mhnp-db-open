@@ -39,7 +39,7 @@ Everything is written for one project's setup (Denver, one station table, a devi
 
 ## About this repo
 
-- **Published as-is.** A one-person project in testing. There is no support, no help porting it to other cities, and pull requests
+- **Published as-is.** A small independent project. There is no support, no help porting it to other cities, and pull requests
   may not be reviewed. Bug reports about how events are counted are welcome (Issues). Security problems: see `SECURITY.md`.
 - **Not legal evidence.** The readings document a pattern. They are not evidence about any single vehicle.
 - **License.** Apache-2.0 (`LICENSE`, `NOTICE`). The names "Mile High Noise Project" and "MHNP" and the logos are not covered by that
