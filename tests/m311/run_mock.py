@@ -27,10 +27,10 @@ text = d.build_summary_description(summary_date="2026-09-29", address="1234 Fede
         total_count=3, lf_count=2, peak_db=91.4, peak_window="10 pm-11 pm")
 print(len(text), "chars:\n", text, "\n")
 MUFFLER = "Louder-than-stock mufflers are illegal (C.R.S. 42-4-225)."   # Nov 23 2026: always in the report (was optional, and always cut)
-DENVER_RULE = "Denver requires working mufflers (D.R.M.C. 36-8(b))."
+DENVER_RULE = "Denver bans excessively loud mufflers (D.R.M.C. 54-74)."
 assert len(text) <= d.MAX_DESCRIPTION_CHARS and "illegal" not in text.replace(MUFFLER, "").lower(), "the only 'illegal' is the muffler-modification statute; the measured noise is never called illegal"
 assert "near the 1200 block of Federal Blvd" in text and "1234" not in text, "the report says the block, never the exact address"
-assert "50 ft from the lane center logged 5 extremely loud vehicles: 3 at 85+ dBA (peak 91.4, busiest 10-11 PM) and 2 intense rumbles (dBC >15 dB above dBA)" in text
+assert "50 ft from the lane center logged 5 extremely loud vehicles: 3 at 85+ dBA (peak 91.4, busiest 10-11 PM) and 2 intense rumbles (dBC 85+, >15 dB over dBA)" in text
 assert MUFFLER in text and DENVER_RULE in text and "Table B" not in text and "90 dB(A)" not in text and "82 dB(A)" not in text, "Denver removed Table B in Feb 2025"
 assert "Please send enforcement here at these times." in text and "Data: https://milehighnoiseproject.org/" in text
 assert "Compliant" not in text and "certified" not in text.lower() and "(estimate)" not in text
@@ -41,7 +41,7 @@ assert "peak" not in bare and "busiest" not in bare and "send enforcement" in ba
 # the muffler statute (the last optional sentence that still fits is kept; the required ones, link included, are never dropped).
 assert "New York City's noise cameras ticket vehicles at 85 dB(A) at 50 ft." in bare and len(bare) <= d.MAX_DESCRIPTION_CHARS, "a short report keeps the optional sentences that fit"       # nothing invented when a value is missing
 lf_only = d.build_summary_description(summary_date="2026-09-29", address="1 Main St", total_count=0, lf_count=4)
-assert "85+" not in lf_only and "logged 4 extremely loud vehicles, all intense rumbles" in lf_only and "New York" not in lf_only, "a day with only low-frequency events makes no claim about the dBA threshold"
+assert "85+ dBA" not in lf_only and "logged 4 extremely loud vehicles, all intense rumbles" in lf_only and "New York" not in lf_only, "a day with only low-frequency events makes no claim about the dBA threshold"
 d2 = d.build_summary_description(summary_date="2026-09-29", address="1 Main St", total_count=1, distance_ft=75)
 assert "75 ft from the lane center" in d2
 # a stretch of street: "on Federal Blvd (W 32nd Ave to W 40th Ave)", never the exact address
