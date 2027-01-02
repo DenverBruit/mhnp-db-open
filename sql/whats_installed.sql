@@ -99,7 +99,8 @@ begin
       (62, 'bench_weather.sql',           array['f:weather_slot_reason']),
       (63, 'pass_sound_score.sql',        array['f:pass_sound_score']),
       (64, 'meter_test_times.sql',        array['f:meter_test_slot','w:weather_slot_reason/meter_test_slot']),
-      (65, 'device_history.sql',          array['t:device_history','c:devices.code_version','f:_record_device_history','w:device_seen/code_version'])
+      (65, 'device_history.sql',          array['t:device_history','c:devices.code_version','f:_record_device_history','w:device_seen/code_version']),
+      (66, 'heard_rain_restart.sql',      array['w:weather_acoustic_fill/2027-01-01'])
     ) as x(ord, file, objs)
     order by ord
   loop
