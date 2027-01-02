@@ -22,6 +22,8 @@
 --      start at about 1:30 AM; the hourly model had it starting at 2 AM, and the 15-minute model at 1:00) and none of 340 dry
 --      slots. It works best at night; in the daytime traffic hides the change. It needs 5 days of minute data at that hour
 --      before it gives an answer. Switch it off in weather_acoustic_on() if it ever misbehaves.
+--      A change of meter hardware changes what "usual" sounds like, so meter-01's "usual" starts again on Jan 1 2027
+--      (heard_rain_restart.sql); no heard rain there until it has 5 days, about Jan 6.
 --
 -- WHAT DECIDES: weather_slot_reason(station, slot) returns 'meter test', 'wind', 'rain', 'rain (heard)' or null. in_weather_set_aside()
 -- (weather_counts.sql) now asks it, so every count on the site follows. The page reads weather_set_aside_slots() for the
@@ -197,6 +199,10 @@ begin
       from dry d
       where d.station_id = t.station_id and d.local_hour = t.local_hour
         and d.slot_start < t.slot_start and d.slot_start >= t.slot_start - interval '14 days'
+        -- New hardware at meter-01 from Jan 1 2027 (midnight Denver): slots from then on compare only with its own readings.
+        -- Earlier slots are judged as before. (heard_rain_restart.sql)
+        and (t.station_id <> 'meter-01' or t.slot_start < '2027-01-01 07:00+00'::timestamptz
+             or d.slot_start >= '2027-01-01 07:00+00'::timestamptz)
     ) b
   )
   insert into public.weather_acoustic as w (station_id, slot_start, minutes, la90, gap90, base_la90, base_gap90, base_days, wet, updated_at)

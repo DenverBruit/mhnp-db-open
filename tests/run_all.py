@@ -89,6 +89,7 @@ TESTS_LIST = [
     ("sql", "sql/test_pass_pulse_peak_sql.py", PY, "ok", ""),
     ("sql", "sql/test_devices_sensor_model_sql.py", PY, "ok", ""),
     ("sql", "sql/test_device_history_sql.py", PY, "ok", ""),
+    ("sql", "sql/test_heard_rain_restart.py", PY, "ok", ""),
     ("sql", "sql/test_oct_band_series_pg.mjs", NODE, "skip", "needs PGlite (npm i @electric-sql/pglite; set PGLITE to its folder): run by hand, it runs oct_bands.sql then oct_band_series.sql against a real Postgres"),
     ("sql", "sql/test_oct_band_shapes_pg.mjs", NODE, "skip", "needs PGlite (npm i @electric-sql/pglite; set PGLITE to its folder): run by hand, it runs oct_band_shapes.sql against a real Postgres"),
     ("sql", "sql/test_oct_bands_pg.mjs", NODE, "skip", "needs PGlite (npm i @electric-sql/pglite; set PGLITE to its folder): run by hand, it runs oct_bands.sql against a real Postgres"),
